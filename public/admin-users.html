@@ -11,8 +11,22 @@
   body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
   header{background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:0 20px 0 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   header img{height:64px;width:auto;max-width:100%;display:block}
-  .who{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12.5px;white-space:nowrap}
-  .who b{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+  /* Account bar under the banner (same as the tickets page) */
+  .userbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#01458e;color:#fff;padding:7px 20px}
+  .ub-user{display:flex;align-items:center;gap:10px;min-width:0;font-size:14px}
+  .avatar{width:30px;height:30px;border-radius:50%;background:#fff;color:#01458e;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:none}
+  .ub-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+  .ub-id{opacity:.8;font-size:12.5px;white-space:nowrap}
+  .ub-role{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;background:#ffd166;color:#4a3500;border-radius:999px;padding:2px 8px}
+  .ub-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .ub-btn{display:inline-flex;align-items:center;gap:7px;font:600 13.5px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+          color:#fff;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.75);border-radius:8px;padding:6px 14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+  .ub-btn:hover{background:rgba(255,255,255,.2);border-color:#fff;color:#fff;text-decoration:none}
+  .ub-btn:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+  .ub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ub-btn.ub-main{background:#fff;color:#01458e;border-color:#fff}
+  .ub-btn.ub-main:hover{background:#e8f0fb;color:#01458e}
+  @media (max-width:900px){ .userbar{padding:8px 12px} .ub-actions{margin-left:0;width:100%} .ub-btn{flex:1;justify-content:center} }
   a{color:var(--blue);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
   button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px}
   button:hover{border-color:var(--blue);color:var(--blue)}
@@ -72,19 +86,32 @@
     .slip h3{margin:0 0 8px;font-size:15px}
     .slip .pw{font-size:17px}
   }
-  @media (max-width:700px){ .grid{grid-template-columns:1fr} header{padding:0 12px 8px 0} .who{margin-left:12px} th:nth-child(4),td:nth-child(4),th:nth-child(7),td:nth-child(7){display:none} }
+  @media (max-width:700px){ .grid{grid-template-columns:1fr} th:nth-child(4),td:nth-child(4),th:nth-child(7),td:nth-child(7){display:none} }
 </style>
 </head>
 <body>
 <header>
   <a href="/" style="line-height:0"><img src="/ipec-banner.png" alt="Inderprastha Engineering College, Ghaziabad" width="670" height="67"></a>
-  <div class="who">
-    <a href="/">&larr; Back to tickets</a>
-    <b id="me"></b>
-    <a href="/change-password">Change password</a>
-    <button type="button" id="logout">Logout</button>
-  </div>
 </header>
+<nav class="userbar" aria-label="Your account">
+  <div class="ub-user">
+    <span class="avatar" id="me-initials" aria-hidden="true"></span>
+    <span class="ub-name" id="me"></span>
+    <span class="ub-id" id="me-id"></span>
+    <span class="ub-role">Admin</span>
+  </div>
+  <div class="ub-actions">
+    <a class="ub-btn ub-main" href="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+      Back to Tickets</a>
+    <a class="ub-btn" href="/change-password">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18 5l2 2"/></svg>
+      Change Password</a>
+    <button type="button" class="ub-btn" id="logout">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>
+      Logout</button>
+  </div>
+</nav>
 
 <main>
   <div class="titlebar">
@@ -448,7 +475,8 @@ $('#logout').addEventListener('click', async () => {
   try {
     ME = await api('/api/me');
     if (ME.role !== 'admin') { location.href = '/'; return; }
-    $('#me').textContent = `${ME.name} (${ME.userId})`;
+    $('#me').textContent = ME.name; $('#me-id').textContent = `User ID ${ME.userId}`;
+    $('#me-initials').textContent = ME.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
     await load();
   } catch (err) { $('#rows').innerHTML = `<tr><td colspan="9" class="empty">${esc(err.message)}</td></tr>`; }
 })();

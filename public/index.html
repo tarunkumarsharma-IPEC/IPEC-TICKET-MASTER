@@ -74,13 +74,26 @@
   .upd label{margin-top:0}
   .upd button{background:var(--ink);color:#fff;padding:7px 14px}
   .empty{color:var(--muted);text-align:center;padding:40px 10px}
-  .who{display:flex;align-items:center;gap:10px;font-size:12.5px;white-space:nowrap;flex:none}
-  .who-name{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis}
-  .who a{color:#01458e;font-weight:600;text-decoration:none} .who a:hover{text-decoration:underline}
-  .who button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:4px 10px;font-size:12.5px}
-  .who button:hover{border-color:#01458e;color:#01458e}
   .upd input[readonly]{background:#f4f5f3;color:var(--muted)}
-  @media (max-width:900px){ .who{margin-left:12px;width:100%} }
+
+  /* Account bar under the banner: who is signed in, and big clear buttons for Manage Users, Change Password, Logout */
+  .userbar{flex:none;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#01458e;color:#fff;padding:7px 20px}
+  .userbar[hidden]{display:none}
+  .ub-user{display:flex;align-items:center;gap:10px;min-width:0;font-size:14px}
+  .avatar{width:30px;height:30px;border-radius:50%;background:#fff;color:#01458e;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:none}
+  .ub-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+  .ub-id{opacity:.8;font-size:12.5px;white-space:nowrap}
+  .ub-role{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;background:#ffd166;color:#4a3500;border-radius:999px;padding:2px 8px}
+  .ub-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .ub-btn{display:inline-flex;align-items:center;gap:7px;font:600 13.5px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+          color:#fff;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.75);border-radius:8px;padding:6px 14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+  .ub-btn:hover{background:rgba(255,255,255,.2);border-color:#fff}
+  .ub-btn:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+  .ub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ub-btn.ub-main{background:#fff;color:#01458e;border-color:#fff}
+  .ub-btn.ub-main:hover{background:#e8f0fb}
+  .ub-btn[hidden]{display:none}
+  @media (max-width:900px){ .userbar{padding:8px 12px} .ub-actions{margin-left:0;width:100%} .ub-btn{flex:1;justify-content:center} }
 
   /* Laptop and desktop: the whole screen fits the window; only the ticket list scrolls inside its panel */
   @media (min-width:901px){
@@ -119,13 +132,26 @@
   <div class="brand"><img src="/ipec-banner.png" alt="Inderprastha Engineering College, Ghaziabad" width="670" height="67"></div>
   <h1 class="sr-only" id="co">Inderprastha Engineering College</h1>
   <div class="stats" id="stats"></div>
-  <div class="who" id="who" hidden>
-    <span class="who-name" id="who-name"></span>
-    <a href="/admin/users" id="manage-users" hidden>Manage users</a>
-    <a href="/change-password">Change password</a>
-    <button type="button" id="logout">Logout</button>
-  </div>
 </header>
+<nav class="userbar" id="who" aria-label="Your account" hidden>
+  <div class="ub-user">
+    <span class="avatar" id="who-initials" aria-hidden="true"></span>
+    <span class="ub-name" id="who-name"></span>
+    <span class="ub-id" id="who-id"></span>
+    <span class="ub-role" id="who-role" hidden>Admin</span>
+  </div>
+  <div class="ub-actions">
+    <a class="ub-btn ub-main" href="/admin/users" id="manage-users" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>
+      Manage Users</a>
+    <a class="ub-btn" href="/change-password">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18 5l2 2"/></svg>
+      Change Password</a>
+    <button type="button" class="ub-btn" id="logout">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>
+      Logout</button>
+  </div>
+</nav>
 
 <main>
   <section class="panel" aria-labelledby="newh">
@@ -195,7 +221,10 @@ async function api(url, opts = {}) {
 
 async function init() {
   ME = await api('/api/me');
-  $('#who-name').textContent = `${ME.name} (${ME.userId})`; $('#who').hidden = false;
+  $('#who-name').textContent = ME.name; $('#who-id').textContent = `User ID ${ME.userId}`;
+  $('#who-initials').textContent = ME.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  $('#who-role').hidden = ME.role !== 'admin';
+  $('#who').hidden = false;
   // Admins see every ticket; everyone else sees only the tickets they raised
   $('#listh').textContent = ME.role === 'admin' ? 'All tickets' : 'My tickets';
   $('#manage-users').hidden = ME.role !== 'admin'; // the Manage Users screen is for admins only
