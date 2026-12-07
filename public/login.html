@@ -48,6 +48,15 @@
   .done-icon{width:54px;height:54px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;font-size:28px;font-weight:700;margin:6px auto 4px}
   footer{margin-top:16px;font-size:12px;color:var(--muted);text-align:center}
   @media (max-width:420px){ .head{padding:16px 18px 2px} form{padding:12px 18px 20px} }
+  /* Change password: a wide card with the fields in one row, so the whole form fits on the screen */
+  body.wide .card{max-width:1000px}
+  body.wide .banner{width:auto;max-width:100%;margin:0 auto;border-bottom:0}
+  body.wide .head{border-top:1px solid var(--line);padding-top:14px}
+  .hrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 18px}
+  .hrules{display:flex;flex-wrap:wrap;gap:2px 26px;margin-top:12px}
+  .hbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;font-size:13.5px}
+  .hbar .submit{margin-top:0;width:auto;padding:11px 40px}
+  @media (max-width:600px){ .hbar{flex-direction:column-reverse;align-items:stretch;text-align:center} .hbar .submit{width:100%} .hrules{display:block} }
 </style>
 </head>
 <body>
@@ -142,17 +151,22 @@
   <form id="v-change" novalidate>
     <h2>Change password</h2>
     <p class="hint" id="c-hint">Enter your current password and choose a new one.</p>
-    <div id="c-user-wrap"><label for="c-user">User ID</label><input id="c-user" name="userId" autocomplete="username"></div>
-    <label for="c-cur">Current password</label>
-    <div class="field"><input id="c-cur" name="currentPassword" type="password" autocomplete="current-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
-    <label for="c-new">New password</label>
-    <div class="field"><input id="c-new" name="newPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
-    <label for="c-confirm">Confirm new password</label>
-    <div class="field"><input id="c-confirm" name="confirmPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
-    <ul class="rules"><li>At least 8 characters</li><li>At least one letter and one number</li><li>Must not contain your User ID</li></ul>
-    <button class="submit" type="submit">Change password</button>
+    <!-- Fields sit side by side on a wide screen and stack on a phone -->
+    <div class="hrow">
+      <div class="grp" id="c-user-wrap"><label for="c-user">User ID</label><input id="c-user" name="userId" autocomplete="username"></div>
+      <div class="grp"><label for="c-cur">Current password</label>
+        <div class="field"><input id="c-cur" name="currentPassword" type="password" autocomplete="current-password" required><button type="button" class="show" aria-label="Show password">Show</button></div></div>
+      <div class="grp"><label for="c-new">New password</label>
+        <div class="field"><input id="c-new" name="newPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div></div>
+      <div class="grp"><label for="c-confirm">Confirm new password</label>
+        <div class="field"><input id="c-confirm" name="confirmPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div></div>
+    </div>
+    <ul class="rules hrules"><li>At least 8 characters</li><li>At least one letter and one number</li><li>Must not contain your User ID</li></ul>
     <div class="msg" role="status"></div>
-    <div class="back"><a href="/login" id="c-back">Back to sign in</a></div>
+    <div class="hbar">
+      <a href="/login" id="c-back">Back to sign in</a>
+      <button class="submit" type="submit">Change password</button>
+    </div>
   </form>
 </main>
 
@@ -162,6 +176,11 @@ const views = { '/login': 'v-login', '/forgot-password': 'v-forgot', '/reset-pas
 const viewId = views[location.pathname] || 'v-login';
 const form = document.getElementById(viewId);
 form.classList.add('on');
+if (viewId === 'v-change') {
+  document.body.classList.add('wide');
+  $('#sub').textContent = 'Keep your account safe with a password only you know';
+  document.title = 'Change password - IPEC HelpDesk Ticketing System';
+}
 if (viewId === 'v-signup') {
   $('#sub').textContent = 'New user? Create your account to raise and track tickets';
   document.title = 'Create an account - IPEC HelpDesk Ticketing System';
@@ -200,7 +219,7 @@ if (viewId === 'v-change') {
       $('#c-hint').textContent = u.mustChange
         ? `Welcome, ${u.name}. Please set your own password before you continue.`
         : `Signed in as ${u.name} (${u.userId}).`;
-      if (u.mustChange) $('#c-back').parentElement.style.display = 'none';
+      if (u.mustChange) $('#c-back').style.visibility = 'hidden'; // must set a password first: no way back yet
     }
   }).catch(() => {});
 }
