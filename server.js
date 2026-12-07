@@ -1,0 +1,270 @@
+// Helpdesk ticket system - single-screen web app
+// Runs on Node.js 18+ with MySQL for storage (npm package mysql2; tables in schema.sql).
+// Start:  node server.js   then open http://localhost:3000
+// Real email: fill in the smtp section of config.json and set "enabled": true (no extra install needed).
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+// If appUrl still says localhost, use this PC's network address so links in emails work from other PCs
+if (/localhost|127\.0\.0\.1/.test(config.appUrl)) {
+  const lan = Object.values(require('os').networkInterfaces()).flat()
+    .find((n) => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.'));
+  if (lan) config.appUrl = `http://${lan.address}:${config.port}`;
+}
+const DATA_DIR = path.join(__dirname, 'data');
+const OUTBOX = path.join(DATA_DIR, 'outbox.log');
+const INDEX = path.join(__dirname, 'public', 'index.html');
+const LOGIN = path.join(__dirname, 'public', 'login.html');
+const BANNER = path.join(__dirname, 'public', 'ipec-banner.png');
+const auth = require('./auth');
+const STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
+const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
+const BLOCKS = Array.isArray(config.blocks) && config.blocks.length ? config.blocks.map(String) : ['A', 'B', 'C', 'D'];
+
+// ---------- Storage: MySQL database (tables: tickets, ticket_history) ----------
+fs.mkdirSync(DATA_DIR, { recursive: true }); // still holds the email log
+const db = require('./db');
+
+// ---------- Email ----------
+// Sending uses the built-in SMTP client in smtp.js, so nothing extra needs installing.
+const { sendMail } = require('./smtp');
+let emailReady = false;
+let emailNote = 'smtp.enabled is false in config.json';
+if (config.smtp.enabled) {
+  config.smtp.pass = String(config.smtp.pass || '').replace(/\s+/g, ''); // Gmail shows App Passwords with spaces
+  if (!config.smtp.host || !config.smtp.user) emailNote = 'smtp host or user is missing in config.json';
+  else if (!config.smtp.pass || /PASTE|change-me/i.test(config.smtp.pass)) emailNote = 'the App Password has not been entered in config.json yet';
+  else emailReady = true;
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const deptLabel = (c) => config.departments[c]?.label || c;
+const deptEmails = (c) => config.departments[c]?.emails || [];
+const fmt = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+
+function ticketTable(t) {
+  const rows = [
+    ['Ticket No.', t.id], ['Problem type', deptLabel(t.category)], ['Priority', t.priority],
+    ['Status', t.status], ['Raised by', `${t.name} (${t.empId})`], ['Department', t.empDept || '-'],
+    ...(t.roomNo ? [['Block', t.block], ['Room number', t.roomNo]] : [['Location', t.location]]), ['Contact', [t.phone, t.email].filter(Boolean).join(' / ') || '-'],
+    ['Raised on', fmt(t.createdAt)], ['Problem', t.description],
+  ];
+  return `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${
+    rows.map(([k, v]) => `<tr><td style="border:1px solid #ccc;background:#f4f4f4;font-weight:bold">${esc(k)}</td><td style="border:1px solid #ccc">${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')
+  }</table><p style="font-family:Arial,sans-serif;font-size:13px">Open the helpdesk: <a href="${esc(config.appUrl)}">${esc(config.appUrl)}</a></p>`;
+}
+
+async function send({ to, cc = [], subject, html }) {
+  to = [...new Set(to.filter(Boolean))];
+  cc = [...new Set(cc.filter((a) => a && !to.includes(a)))];
+  if (!to.length) return;
+  const stamp = new Date().toISOString();
+  if (!emailReady) {
+    // Test mode: write the full email to data/outbox.log instead of sending it
+    fs.appendFileSync(OUTBOX, `[${stamp}] TEST MODE (not sent)\nTo: ${to.join(', ')}\nCc: ${cc.join(', ') || '-'}\nSubject: ${subject}\n\n${html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n${'-'.repeat(70)}\n`);
+    console.log(`[email test mode] To: ${to.join(', ')} | Cc: ${cc.join(', ') || '-'} | ${subject}`);
+    return;
+  }
+  try {
+    await sendMail(config.smtp, { to, cc, subject, html });
+    fs.appendFileSync(OUTBOX, `[${stamp}] SENT | To: ${to.join(', ')} | Cc: ${cc.join(', ') || '-'} | ${subject}\n`);
+  } catch (err) {
+    // The ticket is already saved; a mail failure is logged, never lost silently
+    console.error('Email failed:', err.message);
+    fs.appendFileSync(OUTBOX, `[${stamp}] FAILED | ${subject} | ${err.message}\n`);
+  }
+}
+
+// ---------- Request handling ----------
+function json(res, code, body) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (c) => { data += c; if (data.length > 50000) { reject(new Error('Request too large.')); req.destroy(); } });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Error('Invalid request.')); } });
+    req.on('error', reject);
+  });
+}
+
+async function createTicket(b, user) {
+  const required = { name: 'Name', empId: 'Employee ID', category: 'Problem type', block: 'Block', roomNo: 'Room number', description: 'Problem description' };
+  for (const [k, label] of Object.entries(required)) {
+    if (!String(b[k] || '').trim()) return { error: `${label} is required.` };
+  }
+  if (!config.departments[b.category]) return { error: 'Unknown problem type.' };
+  if (!BLOCKS.includes(b.block)) return { error: 'Please choose a valid block.' };
+  if (b.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return { error: 'Email address is not valid.' };
+
+  const clean = (v, n = 200) => String(v || '').trim().slice(0, n);
+  const roomNo = clean(b.roomNo, 20);
+  const t = await db.createTicket({
+    createdBy: user.id, // the ticket belongs to the signed-in account
+    name: clean(b.name), empId: clean(b.empId, 50), email: clean(b.email), phone: clean(b.phone, 50),
+    empDept: clean(b.empDept), block: b.block, roomNo,
+    location: `Block ${b.block}, Room ${roomNo}`, // kept for emails and the list, and for older tickets
+    category: b.category, priority: PRIORITIES.includes(b.priority) ? b.priority : 'Medium',
+    description: clean(b.description, 2000),
+  });
+
+  // Concerned department in To, higher management in Cc
+  send({
+    to: deptEmails(t.category),
+    cc: config.notifyManagementOn.includes('created') ? config.management : [],
+    subject: `[${t.priority}] New ${deptLabel(t.category)} ticket ${t.id} - ${t.location}`,
+    html: `<p style="font-family:Arial,sans-serif">A new ticket has been raised for the <b>${esc(deptLabel(t.category))}</b> department.</p>${ticketTable(t)}`,
+  });
+  // Confirmation to the employee who raised it
+  if (t.email) send({
+    to: [t.email],
+    subject: `Your ticket ${t.id} has been registered`,
+    html: `<p style="font-family:Arial,sans-serif">Dear ${esc(t.name)},<br>Your complaint has been registered and sent to the ${esc(deptLabel(t.category))} department.</p>${ticketTable(t)}`,
+  });
+  return { ticket: t };
+}
+
+async function updateTicket(id, b, user) {
+  if (!STATUSES.includes(b.status)) return { code: 400, error: 'Invalid status.' };
+  const by = String(b.by || '').trim().slice(0, 100);
+  if (!by) return { code: 400, error: 'Please enter your name in "Updated by".' };
+  const remark = String(b.remark || '').trim().slice(0, 500);
+  const r = await db.updateStatus(id, b.status, by, remark, user);
+  if (!r) return { code: 404, error: 'Ticket not found.' };
+  const { ticket: t, old } = r;
+
+  if (old !== b.status) {
+    const to = [...deptEmails(t.category)];
+    if (config.emailEmployeeOnStatusChange && t.email) to.push(t.email);
+    send({
+      to, cc: config.notifyManagementOn.includes('status') ? config.management : [],
+      subject: `Ticket ${t.id} is now ${b.status} - ${deptLabel(t.category)}`,
+      html: `<p style="font-family:Arial,sans-serif">Ticket <b>${esc(t.id)}</b> changed from <b>${esc(old)}</b> to <b>${esc(b.status)}</b> by ${esc(by)}.${remark ? `<br>Remark: ${esc(remark)}` : ''}</p>${ticketTable(t)}`,
+    });
+  }
+  return { ticket: t };
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  const page = (file, type = 'text/html; charset=utf-8', cache = 'no-store') => {
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+    fs.createReadStream(file).pipe(res);
+  };
+  const redirect = (to) => { res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' }); res.end(); };
+  try {
+    // Changes must come from this app's own pages as JSON (blocks forms posted from other sites)
+    if (!['GET', 'HEAD'].includes(req.method) && !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
+      return json(res, 415, { error: 'Requests must be sent as JSON.' });
+    }
+
+    // ---------- Pages and API calls that work without signing in ----------
+    if (req.method === 'GET' && p === '/ipec-banner.png') return page(BANNER, 'image/png', 'public, max-age=86400');
+    if (req.method === 'GET' && ['/login', '/forgot-password', '/reset-password'].includes(p)) {
+      if (p === '/login' && await auth.currentUser(req)) return redirect('/');
+      return page(LOGIN);
+    }
+    if (req.method === 'GET' && p === '/change-password') return page(LOGIN); // signed in, or with User ID + current password
+    if (req.method === 'POST' && p === '/api/login') {
+      const b = await readBody(req);
+      const r = await auth.login(String(b.userId || '').trim(), String(b.password || ''));
+      if (r.error) return json(res, 401, { error: r.error });
+      res.setHeader('Set-Cookie', auth.sessionCookie(r.token));
+      return json(res, 200, { user: r.user });
+    }
+    if (req.method === 'POST' && p === '/api/logout') {
+      await auth.logout(req);
+      res.setHeader('Set-Cookie', auth.clearCookie());
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && p === '/api/forgot-password') {
+      const b = await readBody(req);
+      await auth.requestReset(String(b.userId || '').trim(), config.appUrl, send);
+      return json(res, 200, { ok: true }); // same answer whether or not the ID exists
+    }
+    if (req.method === 'POST' && p === '/api/reset-password') {
+      const r = await auth.resetPassword(await readBody(req));
+      return r.error ? json(res, 400, { error: r.error }) : json(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && p === '/api/change-password') {
+      const r = await auth.changePassword(await auth.currentUser(req), await readBody(req));
+      if (r.error) return json(res, 400, { error: r.error });
+      res.setHeader('Set-Cookie', auth.sessionCookie(r.token));
+      return json(res, 200, { user: r.user });
+    }
+
+    // ---------- Everything below needs a signed-in user ----------
+    const user = await auth.currentUser(req);
+    if (p === '/api/me') return user ? json(res, 200, auth.publicUser(user)) : json(res, 401, { error: 'Please sign in.' });
+    if (!user) {
+      if (p.startsWith('/api/')) return json(res, 401, { error: 'Your session has ended. Please sign in again.' });
+      return redirect('/login' + (p === '/' ? '' : `?next=${encodeURIComponent(p)}`));
+    }
+    if (user.must_change) {
+      if (p.startsWith('/api/')) return json(res, 403, { error: 'Please change your password first.' });
+      return redirect('/change-password');
+    }
+    req.user = user;
+
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) return page(INDEX);
+    if (req.method === 'GET' && url.pathname === '/api/meta') {
+      return json(res, 200, {
+        companyName: config.companyName,
+        categories: Object.entries(config.departments).map(([key, d]) => ({ key, label: d.label })),
+        statuses: STATUSES, priorities: PRIORITIES, blocks: BLOCKS,
+      });
+    }
+    if (req.method === 'GET' && url.pathname === '/api/tickets') {
+      return json(res, 200, await db.listTickets(req.user)); // own tickets (admin: all), newest first
+    }
+    if (req.method === 'POST' && url.pathname === '/api/tickets') {
+      const r = await createTicket(await readBody(req), req.user);
+      return r.error ? json(res, 400, { error: r.error }) : json(res, 201, r.ticket);
+    }
+    const m = url.pathname.match(/^\/api\/tickets\/(TKT-\d+)$/);
+    if (req.method === 'PATCH' && m) {
+      const b = await readBody(req);
+      b.by = req.user.full_name; // "Updated by" is always the signed-in person
+      const r = await updateTicket(m[1], b, req.user); // someone else's ticket answers "not found"
+      return r.error ? json(res, r.code, { error: r.error }) : json(res, 200, r.ticket);
+    }
+    json(res, 404, { error: 'Not found.' });
+  } catch (err) {
+    if (err.sqlState || /^(ER_|ECONNREFUSED|PROTOCOL_)/.test(err.code || '')) {
+      // Database problem: log the detail, show the user a plain message
+      console.error('Database error:', err.code, err.message);
+      return json(res, 500, { error: 'The database is not available right now. Please try again in a minute.' });
+    }
+    json(res, 400, { error: err.message || 'Bad request.' });
+  }
+});
+
+// Connect to MySQL first. At Windows start-up the MySQL service may still be starting, so keep retrying.
+async function start() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db.init(config.database || {});
+      break;
+    } catch (err) {
+      console.error(`MySQL not reachable (attempt ${attempt}): ${err.code || ''} ${err.message}`);
+      if (/ER_ACCESS_DENIED|ER_BAD_DB_ERROR/.test(err.code || '')) {
+        console.error('Check the "database" section of config.json (user, password, database name).');
+      }
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+  server.listen(config.port, () => {
+    console.log(`Helpdesk running at http://localhost:${config.port}`);
+    console.log(`Other computers on the network: ${config.appUrl}`);
+    console.log(`Storage: MySQL database "${(config.database || {}).database || 'helpdesk'}" on ${(config.database || {}).host || '127.0.0.1'}`);
+    if (emailReady) console.log(`Email is ON: sending from ${config.smtp.user} via ${config.smtp.host}:${config.smtp.port}`);
+    else console.log(`Email is in TEST MODE (${emailNote}): emails are written to data/outbox.log instead of being sent.`);
+  });
+}
+start();

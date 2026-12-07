@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in - IPEC HelpDesk Ticketing System</title>
+<style>
+  :root{ --bg:#eef2f7; --ink:#1d2321; --muted:#5f6b76; --line:#d5dce4; --blue:#01458e; --blue-dark:#003670;
+         --ok:#15803d; --ok-bg:#e5f4ea; --err:#b91c1c; --err-bg:#fde8e8; }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;
+       background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .card{width:100%;max-width:440px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(1,69,142,.10);overflow:hidden}
+  .banner{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}
+  .head{padding:20px 28px 4px;text-align:center}
+  .head h1{margin:0;font-size:19px;line-height:1.3;color:var(--blue)}
+  .head p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+  form{padding:14px 28px 24px;display:none;flex-direction:column}
+  form.on{display:flex}
+  h2{font-size:16px;margin:4px 0 6px}
+  .hint{font-size:13px;color:var(--muted);margin:0 0 6px}
+  label{font-size:13px;font-weight:600;margin:12px 0 5px}
+  .field{position:relative}
+  input{width:100%;font:inherit;padding:10px 12px;border:1px solid #c5ced8;border-radius:8px;background:#fff;color:var(--ink)}
+  input:focus{outline:2px solid var(--blue);outline-offset:-1px;border-color:var(--blue)}
+  .field input{padding-right:64px}
+  .show{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--blue);font:600 12.5px system-ui,sans-serif;padding:6px 8px;cursor:pointer;border-radius:6px}
+  .show:focus-visible{outline:2px solid var(--blue)}
+  .links{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:13.5px}
+  a{color:var(--blue);text-decoration:none;font-weight:600} a:hover{text-decoration:underline}
+  a:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+  .submit{margin-top:18px;width:100%;font:600 15px system-ui,sans-serif;color:#fff;background:var(--blue);border:0;border-radius:8px;padding:11px;cursor:pointer}
+  .submit:hover{background:var(--blue-dark)} .submit:disabled{opacity:.6;cursor:wait}
+  .submit:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .back{margin-top:14px;text-align:center;font-size:13.5px}
+  .msg{display:none;margin-top:14px;padding:9px 12px;border-radius:8px;font-size:13.5px}
+  .msg.ok{display:block;background:var(--ok-bg);color:var(--ok)} .msg.err{display:block;background:var(--err-bg);color:var(--err)}
+  .rules{margin:8px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted)}
+  footer{margin-top:16px;font-size:12px;color:var(--muted);text-align:center}
+  @media (max-width:420px){ .head{padding:16px 18px 2px} form{padding:12px 18px 20px} }
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="banner" src="/ipec-banner.png" alt="Inderprastha Engineering College (IPEC), Ghaziabad" width="670" height="67">
+  <div class="head">
+    <h1>HelpDesk Ticketing System</h1>
+    <p id="sub">Sign in to raise and track maintenance tickets</p>
+  </div>
+
+  <!-- Login -->
+  <form id="v-login" novalidate>
+    <label for="l-user">User ID</label>
+    <input id="l-user" name="userId" autocomplete="username" required>
+    <label for="l-pass">Password</label>
+    <div class="field"><input id="l-pass" name="password" type="password" autocomplete="current-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <div class="links"><a href="/forgot-password">Forgot password?</a><a href="/change-password">Change password</a></div>
+    <button class="submit" type="submit">Submit</button>
+    <div class="msg" role="status"></div>
+  </form>
+
+  <!-- Forgot password -->
+  <form id="v-forgot" novalidate>
+    <h2>Forgot password</h2>
+    <p class="hint">Enter your User ID. A link to set a new password will be sent to the email address on your account.</p>
+    <label for="f-user">User ID</label>
+    <input id="f-user" name="userId" autocomplete="username" required>
+    <button class="submit" type="submit">Send reset link</button>
+    <div class="msg" role="status"></div>
+    <div class="back"><a href="/login">Back to sign in</a></div>
+  </form>
+
+  <!-- Reset password (from the emailed link) -->
+  <form id="v-reset" novalidate>
+    <h2>Set a new password</h2>
+    <label for="r-new">New password</label>
+    <div class="field"><input id="r-new" name="newPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <label for="r-confirm">Confirm new password</label>
+    <div class="field"><input id="r-confirm" name="confirmPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <ul class="rules"><li>At least 8 characters</li><li>At least one letter and one number</li><li>Must not contain your User ID</li></ul>
+    <button class="submit" type="submit">Save new password</button>
+    <div class="msg" role="status"></div>
+    <div class="back"><a href="/login">Back to sign in</a></div>
+  </form>
+
+  <!-- Change password -->
+  <form id="v-change" novalidate>
+    <h2>Change password</h2>
+    <p class="hint" id="c-hint">Enter your current password and choose a new one.</p>
+    <div id="c-user-wrap"><label for="c-user">User ID</label><input id="c-user" name="userId" autocomplete="username"></div>
+    <label for="c-cur">Current password</label>
+    <div class="field"><input id="c-cur" name="currentPassword" type="password" autocomplete="current-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <label for="c-new">New password</label>
+    <div class="field"><input id="c-new" name="newPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <label for="c-confirm">Confirm new password</label>
+    <div class="field"><input id="c-confirm" name="confirmPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <ul class="rules"><li>At least 8 characters</li><li>At least one letter and one number</li><li>Must not contain your User ID</li></ul>
+    <button class="submit" type="submit">Change password</button>
+    <div class="msg" role="status"></div>
+    <div class="back"><a href="/login" id="c-back">Back to sign in</a></div>
+  </form>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const views = { '/login': 'v-login', '/forgot-password': 'v-forgot', '/reset-password': 'v-reset', '/change-password': 'v-change' };
+const viewId = views[location.pathname] || 'v-login';
+const form = document.getElementById(viewId);
+form.classList.add('on');
+const params = new URLSearchParams(location.search);
+
+function say(f, text, ok) { const m = $('.msg', f); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; }
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+
+// Show / hide password
+document.querySelectorAll('.show').forEach(b => b.addEventListener('click', () => {
+  const i = b.previousElementSibling, show = i.type === 'password';
+  i.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show';
+  b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+}));
+
+// Change password: when already signed in, the User ID box is not needed
+let me = null;
+if (viewId === 'v-change') {
+  fetch('/api/me').then(r => r.ok ? r.json() : null).then(u => {
+    me = u;
+    if (u) {
+      $('#c-user-wrap').style.display = 'none';
+      $('#c-back').textContent = 'Back to Helpdesk'; $('#c-back').href = '/';
+      $('#c-hint').textContent = u.mustChange
+        ? `Welcome, ${u.name}. Please set your own password before you continue.`
+        : `Signed in as ${u.name} (${u.userId}).`;
+      if (u.mustChange) $('#c-back').parentElement.style.display = 'none';
+    }
+  }).catch(() => {});
+}
+if (viewId === 'v-reset' && !params.get('token')) {
+  say(form, 'This reset link is incomplete. Please open the link from your email again, or ask for a new one.');
+}
+if (params.get('reason') === 'expired') say(form, 'Your session has ended. Please sign in again.');
+if (params.get('changed') === '1') say(form, 'Password changed. Please sign in with your new password.', true);
+if (params.get('reset') === '1') say(form, 'Your password has been reset. Please sign in with your new password.', true);
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(form));
+  const btn = $('.submit', form); btn.disabled = true;
+  try {
+    if (viewId === 'v-login') {
+      const r = await post('/api/login', data);
+      location.href = r.user.mustChange ? '/change-password' : (params.get('next') && params.get('next').startsWith('/') && !params.get('next').startsWith('//') ? params.get('next') : '/');
+    } else if (viewId === 'v-forgot') {
+      await post('/api/forgot-password', data);
+      say(form, 'If this User ID has an email address on record, a reset link has been sent to it. The link works for 30 minutes.', true);
+      form.reset();
+    } else if (viewId === 'v-reset') {
+      await post('/api/reset-password', { ...data, token: params.get('token') || '' });
+      location.href = '/login?reset=1';
+    } else {
+      await post('/api/change-password', data);
+      if (me) { say(form, 'Your password has been changed.', true); setTimeout(() => location.href = '/', 1200); }
+      else location.href = '/login?changed=1';
+      form.reset();
+    }
+  } catch (err) { say(form, err.message); }
+  finally { btn.disabled = false; }
+});
+(document.querySelector('form.on input:not([type=hidden])') || {}).focus?.();
+</script>
+</body>
+</html>

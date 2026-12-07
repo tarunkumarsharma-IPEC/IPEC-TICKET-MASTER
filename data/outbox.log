@@ -1,0 +1,78 @@
+[2026-10-02T05:59:58.697Z] TEST MODE (not sent)
+To: it-support@yourcompany.com
+Cc: gm@yourcompany.com, agm-admin@yourcompany.com
+Subject: [High] New Network / IT ticket TKT-0001 - C Block
+
+A new ticket has been raised for the Network / IT department. Ticket No. TKT-0001 Problem type Network / IT Priority High Status Open Raised by Tarun Kumar Sharma (3087) Department CSE Location C Block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 2 Oct 2026, 11:29 am Problem In C block Internet is not working Open the helpdesk: http://192.168.1.13:3000
+----------------------------------------------------------------------
+[2026-10-02T05:59:58.700Z] TEST MODE (not sent)
+To: s.tarunkumar@gmail.com
+Cc: -
+Subject: Your ticket TKT-0001 has been registered
+
+Dear Tarun Kumar Sharma, Your complaint has been registered and sent to the Network / IT department. Ticket No. TKT-0001 Problem type Network / IT Priority High Status Open Raised by Tarun Kumar Sharma (3087) Department CSE Location C Block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 2 Oct 2026, 11:29 am Problem In C block Internet is not working Open the helpdesk: http://192.168.1.13:3000
+----------------------------------------------------------------------
+[2026-10-02T07:29:15.632Z] TEST MODE (not sent)
+To: it-support@yourcompany.com, s.tarunkumar@gmail.com
+Cc: gm@yourcompany.com, agm-admin@yourcompany.com
+Subject: Ticket TKT-0001 is now Resolved - Network / IT
+
+Ticket TKT-0001 changed from Open to Resolved by Tarun Kumar Sharma. Remark: Resolved Ticket No. TKT-0001 Problem type Network / IT Priority High Status Resolved Raised by Tarun Kumar Sharma (3087) Department CSE Location C Block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 2 Oct 2026, 11:29 am Problem In C block Internet is not working Open the helpdesk: http://192.168.1.13:3000
+----------------------------------------------------------------------
+[2026-10-05T10:15:31.236Z] TEST MODE (not sent)
+To: it-support@yourcompany.com, s.tarunkumar@gmail.com
+Cc: gm@yourcompany.com, agm-admin@yourcompany.com
+Subject: Ticket TKT-0001 is now Closed - Network / IT
+
+Ticket TKT-0001 changed from Resolved to Closed by Tarun Kumar Sharma. Remark: Resolved Ticket No. TKT-0001 Problem type Network / IT Priority High Status Closed Raised by Tarun Kumar Sharma (3087) Department CSE Location C Block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 2 Oct 2026, 11:29 am Problem In C block Internet is not working Open the helpdesk: http://192.168.1.13:3000
+----------------------------------------------------------------------
+[2026-10-26T10:37:23.941Z] TEST MODE (not sent)
+To: s.tarunkumar@gmail.com
+Cc: -
+Subject: [Urgent] New Network / IT ticket TKT-0002 - C block
+
+A new ticket has been raised for the Network / IT department. Ticket No. TKT-0002 Problem type Network / IT Priority Urgent Status Open Raised by Tarun Kumar Sharma (3087) Department CSE Location C block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 26 Oct 2026, 4:07 pm Problem Internet not working Open the helpdesk: http://172.16.1.96:3000
+----------------------------------------------------------------------
+[2026-10-26T10:37:23.955Z] TEST MODE (not sent)
+To: s.tarunkumar@gmail.com
+Cc: -
+Subject: Your ticket TKT-0002 has been registered
+
+Dear Tarun Kumar Sharma, Your complaint has been registered and sent to the Network / IT department. Ticket No. TKT-0002 Problem type Network / IT Priority Urgent Status Open Raised by Tarun Kumar Sharma (3087) Department CSE Location C block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 26 Oct 2026, 4:07 pm Problem Internet not working Open the helpdesk: http://172.16.1.96:3000
+----------------------------------------------------------------------
+[2026-12-03T08:02:04.872Z] TEST MODE (not sent)
+To: s.tarunkumar@gmail.com
+Cc: -
+Subject: [Urgent] New Network / IT ticket TKT-0003 - C Block
+
+A new ticket has been raised for the Network / IT department. Ticket No. TKT-0003 Problem type Network / IT Priority Urgent Status Open Raised by Sunil Kumar Sharma (3084) Department CSE Location C Block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 3 Dec 2026, 1:32 pm Problem Net is not working Open the helpdesk: http://172.16.0.23:3000
+----------------------------------------------------------------------
+[2026-12-03T08:02:04.883Z] TEST MODE (not sent)
+To: s.tarunkumar@gmail.com
+Cc: -
+Subject: Your ticket TKT-0003 has been registered
+
+Dear Sunil Kumar Sharma, Your complaint has been registered and sent to the Network / IT department. Ticket No. TKT-0003 Problem type Network / IT Priority Urgent Status Open Raised by Sunil Kumar Sharma (3084) Department CSE Location C Block Contact 9899204124 / s.tarunkumar@gmail.com Raised on 3 Dec 2026, 1:32 pm Problem Net is not working Open the helpdesk: http://172.16.0.23:3000
+----------------------------------------------------------------------
+[2026-12-03T09:42:07.955Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0004 has been registered
+[2026-12-03T09:42:07.795Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Urgent] New Network / IT ticket TKT-0004 - C Block
+[2026-12-03T09:47:07.888Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Urgent] New Network / IT ticket TKT-0005 - C Block
+[2026-12-03T09:47:07.891Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0005 has been registered
+[2026-12-03T09:50:20.692Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Urgent] New Electrical ticket TKT-0006 - C Block
+[2026-12-03T09:50:20.700Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0006 has been registered
+[2026-12-03T09:56:49.951Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Urgent] New Electrical ticket TKT-0007 - C Block
+[2026-12-03T09:56:49.954Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0007 has been registered
+[2026-12-03T10:40:34.824Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0008 has been registered
+[2026-12-03T10:40:34.819Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Medium] New Network / IT ticket TKT-0008 - Room 017
+[2026-12-03T15:30:47.173Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Ticket TKT-0004 is now Closed - Network / IT
+[2026-12-03T15:32:48.120Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Ticket TKT-0003 is now Closed - Network / IT
+[2026-12-03T15:33:49.915Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Ticket TKT-0002 is now Closed - Network / IT
+[2026-12-03T17:12:13.561Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Ticket TKT-0007 is now In Progress - Electrical
+[2026-12-03T17:12:59.813Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Ticket TKT-0006 is now Resolved - Electrical
+[2026-12-04T06:32:49.468Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0009 has been registered
+[2026-12-04T06:32:49.408Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Medium] New Network / IT ticket TKT-0009 - Block C, Room c017
+[2026-12-04T08:15:32.407Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Ticket TKT-0009 is now In Progress - Network / IT
+[2026-12-04T10:40:34.639Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [High] New Electrical ticket TKT-0010 - Block C, Room c017
+[2026-12-04T10:40:34.650Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0010 has been registered
+[2026-12-04T10:42:41.054Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | [Medium] New Carpentry ticket TKT-0011 - Block C, Room c017
+[2026-12-04T10:42:41.057Z] SENT | To: s.tarunkumar@gmail.com | Cc: - | Your ticket TKT-0011 has been registered

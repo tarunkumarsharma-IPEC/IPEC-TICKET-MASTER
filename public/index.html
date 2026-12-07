@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helpdesk Tickets</title>
+<style>
+  :root{
+    --bg:#f3f4f1; --panel:#ffffff; --ink:#1d2321; --muted:#66706b; --line:#dfe3df;
+    --accent:#1f6f5c; --accent-ink:#ffffff; --accent-soft:#e3f0ec;
+    --open:#b45309; --open-bg:#fdf1e3; --prog:#1d4ed8; --prog-bg:#e6edfd;
+    --done:#15803d; --done-bg:#e5f4ea; --closed:#57534e; --closed-bg:#eeedeb;
+    --urgent:#b91c1c; --urgent-bg:#fde8e8; --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:0 20px 0 0;display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .brand{display:block;line-height:0;flex:none;max-width:100%}
+  .brand img{height:64px;width:auto;max-width:100%;display:block}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .stats{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .stat{border:1px solid var(--line);border-radius:8px;padding:3px 12px;min-width:84px}
+  .stat b{display:block;font-size:18px;line-height:1.15;font-variant-numeric:tabular-nums}
+  .stat span{font-size:11.5px;color:var(--muted)}
+  main{flex:1;width:100%;display:grid;grid-template-columns:minmax(340px,410px) 1fr;gap:14px;padding:12px 20px;max-width:1500px;margin:0 auto}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;display:flex;flex-direction:column;min-width:0}
+  .panel h2{font-size:15px;margin:0 0 4px;flex:none}
+  form{display:flex;flex-direction:column}
+  form .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:7px 0 3px}
+  label .req{color:var(--urgent)}
+  input,select,textarea{width:100%;font:inherit;padding:6px 9px;border:1px solid #cdd3cf;border-radius:7px;background:#fff;color:var(--ink)}
+  textarea{min-height:52px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+  .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .cat{border:1px solid #cdd3cf;border-radius:8px;padding:7px 4px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;cursor:pointer;background:#fff;font-size:12.5px;line-height:1.2;user-select:none;text-align:center}
+  .cat svg{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .cat.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .cat:focus-visible{outline:2px solid var(--accent)}
+  button{font:inherit;border:0;border-radius:7px;padding:9px 16px;cursor:pointer}
+  .primary{background:#01458e;color:#fff;font-weight:600;width:100%;margin-top:10px;flex:none}
+  .primary:hover{background:#003670}
+  .primary:focus-visible{outline:2px solid #01458e;outline-offset:2px}
+  .primary:disabled{opacity:.6;cursor:wait}
+  .msg{margin-top:8px;padding:7px 10px;border-radius:7px;font-size:13px;display:none;flex:none}
+  .msg.ok{display:block;background:var(--done-bg);color:var(--done)}
+  .msg.err{display:block;background:var(--urgent-bg);color:var(--urgent)}
+  .toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 10px;flex:none}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .toolbar select,.toolbar input{width:auto;padding:5px 9px;font-size:13px}
+  .toolbar input{flex:1;min-width:150px}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .tk{border:1px solid var(--line);border-radius:9px;background:#fff;flex:none}
+  .tk-head{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;padding:9px 12px;cursor:pointer;align-items:start}
+  .tk-id{font-weight:650;font-variant-numeric:tabular-nums;font-size:13.5px}
+  .tk-title{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tk-meta{grid-column:2/4;color:var(--muted);font-size:12px}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .b{font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
+  .s-Open{background:var(--open-bg);color:var(--open)}
+  .s-InProgress{background:var(--prog-bg);color:var(--prog)}
+  .s-Resolved{background:var(--done-bg);color:var(--done)}
+  .s-Closed{background:var(--closed-bg);color:var(--closed)}
+  .p-Urgent,.p-High{background:var(--urgent-bg);color:var(--urgent)}
+  .p-Medium,.p-Low{background:#f1f2f0;color:var(--muted)}
+  .tk-body{border-top:1px solid var(--line);padding:10px 12px;display:none;font-size:13.5px}
+  .tk.open .tk-body{display:block}
+  .kv{display:grid;grid-template-columns:100px 1fr;gap:3px 10px;margin-bottom:10px}
+  .kv dt{color:var(--muted)} .kv dd{margin:0;white-space:pre-wrap;word-break:break-word}
+  .hist{border-left:2px solid var(--line);margin:0 0 10px 4px;padding-left:12px;font-size:12.5px}
+  .hist div{margin-bottom:5px} .hist small{color:var(--muted)}
+  .upd{display:grid;grid-template-columns:140px 1fr 1fr auto;gap:8px;align-items:end}
+  .upd label{margin-top:0}
+  .upd button{background:var(--ink);color:#fff;padding:7px 14px}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px}
+  .who{display:flex;align-items:center;gap:10px;font-size:12.5px;white-space:nowrap;flex:none}
+  .who-name{font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+  .who a{color:#01458e;font-weight:600;text-decoration:none} .who a:hover{text-decoration:underline}
+  .who button{background:#fff;border:1px solid var(--line);color:var(--ink);padding:4px 10px;font-size:12.5px}
+  .who button:hover{border-color:#01458e;color:#01458e}
+  .upd input[readonly]{background:#f4f5f3;color:var(--muted)}
+  @media (max-width:900px){ .who{margin-left:12px;width:100%} }
+
+  /* Laptop and desktop: the whole screen fits the window; only the ticket list scrolls inside its panel */
+  @media (min-width:901px){
+    html,body{height:100%;overflow:hidden}
+    main{min-height:0}
+    .panel{min-height:0}
+    form{flex:1;min-height:0}
+    textarea{flex:1;resize:none;max-height:240px}
+    .list{flex:1;min-height:0;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+  }
+  @media (min-width:901px){ header{flex-wrap:nowrap} .stats{flex-wrap:nowrap} }
+  /* Narrower laptops: smaller banner so the header stays on one line */
+  @media (min-width:901px) and (max-width:1250px){
+    .brand img{height:46px !important} .stat{min-width:66px;padding:2px 8px} .stat b{font-size:16px}
+  }
+  /* Short laptop windows: tighten spacing so the form still fits */
+  @media (min-width:901px) and (max-height:680px){
+    .brand img{height:54px} .stat{padding:2px 10px} .stat b{font-size:16px}
+    main{padding:8px 20px;gap:12px} .panel{padding:9px 14px}
+    label{margin:4px 0 2px} input,select{padding:4px 9px} .cat{padding:5px 6px}
+    .primary{margin-top:8px;padding:7px 16px} textarea{min-height:40px}
+  }
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;padding:12px}
+    .brand{width:100%} .brand img{width:100%;height:auto}
+    header{padding:0 12px 10px 0}.stats{margin-left:12px;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.stat{min-width:0;padding:4px 8px}
+    textarea{min-height:80px}
+    .upd{grid-template-columns:1fr 1fr}
+    .upd button{grid-column:1/-1}
+  }
+  @media (max-width:420px){ form .row{grid-template-columns:1fr} .cats{grid-template-columns:repeat(2,1fr)} .kv{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/ipec-banner.png" alt="Inderprastha Engineering College, Ghaziabad" width="670" height="67"></div>
+  <h1 class="sr-only" id="co">Inderprastha Engineering College</h1>
+  <div class="stats" id="stats"></div>
+  <div class="who" id="who" hidden>
+    <span class="who-name" id="who-name"></span>
+    <a href="/change-password">Change password</a>
+    <button type="button" id="logout">Logout</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="newh">
+    <h2 id="newh">Raise a ticket</h2>
+    <form id="f" novalidate>
+      <label>Problem type <span class="req">*</span></label>
+      <div class="cats" id="cats" role="radiogroup" aria-label="Problem type"></div>
+
+      <div class="row">
+        <div><label for="name">Your name <span class="req">*</span></label><input id="name" name="name" autocomplete="name"></div>
+        <div><label for="empId">Employee ID <span class="req">*</span></label><input id="empId" name="empId"></div>
+      </div>
+      <div class="row">
+        <div><label for="empDept">Your department</label><input id="empDept" name="empDept"></div>
+        <div><label for="phone">Phone / extension</label><input id="phone" name="phone" inputmode="tel"></div>
+      </div>
+      <label for="email">Your email (for updates)</label><input id="email" name="email" type="email" autocomplete="email">
+      <div class="row">
+        <div><label for="block">Block <span class="req">*</span></label><select id="block" name="block"><option value="">Select block</option></select></div>
+        <div><label for="roomNo">Room number <span class="req">*</span></label><input id="roomNo" name="roomNo" maxlength="20" placeholder="e.g. 204 or Lab 3"></div>
+      </div>
+      <div class="row">
+        <div><label for="priority">Priority</label><select id="priority" name="priority"></select></div>
+        <div></div>
+      </div>
+      <label for="description">Describe the problem <span class="req">*</span></label>
+      <textarea id="description" name="description" maxlength="2000" placeholder="What is wrong, since when, anything already tried"></textarea>
+      <button class="primary" id="submit" type="submit">Submit ticket</button>
+      <div class="msg" id="msg" role="status"></div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="listh">
+    <h2 id="listh">All tickets</h2>
+    <div class="toolbar">
+      <div id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      <select id="fcat" aria-label="Filter by type"><option value="">All types</option></select>
+      <input id="q" type="search" placeholder="Search ticket no., name, block, room" aria-label="Search">
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<script>
+const ICONS = {
+  Network:'<svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg>',
+  Electrical:'<svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  Carpenter:'<svg viewBox="0 0 24 24"><path d="M15 4l5 5-3 3-5-5z"/><path d="M12 7 3 16v5h5l9-9"/></svg>',
+  Plumbing:'<svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>',
+  Housekeeping:'<svg viewBox="0 0 24 24"><path d="M14 3 9 12"/><path d="M5 13h8l2 8H3z"/></svg>',
+  Other:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".6"/></svg>'
+};
+let ME = null, META = null, TICKETS = [], FILTER = 'All', CATEGORY = '';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' });
+const label = (k) => (META.categories.find(c => c.key === k) || {}).label || k;
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.href = '/login?reason=expired'; throw new Error('Please sign in again.'); }
+  if (r.status === 403 && /change your password/i.test(data.error || '')) { location.href = '/change-password'; throw new Error(data.error); }
+  if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+
+async function init() {
+  ME = await api('/api/me');
+  $('#who-name').textContent = `${ME.name} (${ME.userId})`; $('#who').hidden = false;
+  // Admins see every ticket; everyone else sees only the tickets they raised
+  $('#listh').textContent = ME.role === 'admin' ? 'All tickets' : 'My tickets';
+  META = await api('/api/meta');
+  $('#co').textContent = META.companyName;
+  document.title = META.companyName + ' - Helpdesk Tickets';
+  $('#cats').innerHTML = META.categories.map(c =>
+    `<div class="cat" role="radio" tabindex="0" aria-checked="false" data-k="${esc(c.key)}">${ICONS[c.key] || ICONS.Other}${esc(c.label)}</div>`).join('');
+  $('#cats').addEventListener('click', e => { const el = e.target.closest('.cat'); if (el) pickCat(el); });
+  $('#cats').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cat')) { e.preventDefault(); pickCat(e.target); } });
+  $('#block').innerHTML += (META.blocks || []).map(b => `<option value="${esc(b)}">Block ${esc(b)}</option>`).join('');
+  $('#priority').innerHTML = META.priorities.map(p => `<option ${p === 'Medium' ? 'selected' : ''}>${p}</option>`).join('');
+  $('#fcat').innerHTML += META.categories.map(c => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join('');
+  $('#chips').innerHTML = ['All', ...META.statuses].map(s => `<button type="button" class="chip ${s === 'All' ? 'on' : ''}" data-s="${s}">${s}</button>`).join('');
+  $('#chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; FILTER = b.dataset.s; document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); render(); });
+  $('#fcat').addEventListener('change', e => { CATEGORY = e.target.value; render(); });
+  $('#q').addEventListener('input', render);
+  // remember the employee's own details on this computer for next time
+  try { const me = JSON.parse(localStorage.getItem('helpdesk-me') || '{}'); for (const k of ['name','empId','empDept','phone','email']) if (me[k]) $('#' + k).value = me[k]; } catch {}
+  // Fill empty boxes from the signed-in account
+  const acct = { name: ME.name, empId: ME.userId, empDept: ME.department, email: ME.email };
+  for (const [k, v] of Object.entries(acct)) if (v && !$('#' + k).value) $('#' + k).value = v;
+  $('#logout').addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+    location.href = '/login';
+  });
+  await refresh();
+  setInterval(refresh, 30000);
+}
+
+function pickCat(el) {
+  document.querySelectorAll('.cat').forEach(c => { c.classList.toggle('on', c === el); c.setAttribute('aria-checked', c === el); });
+}
+
+async function refresh() { TICKETS = await api('/api/tickets'); render(); }
+
+function render() {
+  const counts = Object.fromEntries(META.statuses.map(s => [s, 0]));
+  TICKETS.forEach(t => counts[t.status]++);
+  $('#stats').innerHTML = `<div class="stat"><b>${TICKETS.length}</b><span>Total</span></div>` +
+    ['Open','In Progress','Resolved'].map(s => `<div class="stat"><b>${counts[s]}</b><span>${s}</span></div>`).join('');
+
+  const q = $('#q').value.trim().toLowerCase();
+  const openIds = new Set([...document.querySelectorAll('.tk.open')].map(e => e.dataset.id));
+  const rows = TICKETS.filter(t =>
+    (FILTER === 'All' || t.status === FILTER) && (!CATEGORY || t.category === CATEGORY) &&
+    (!q || [t.id, t.name, t.empId, t.location, t.description].join(' ').toLowerCase().includes(q)));
+
+  $('#list').innerHTML = rows.length ? rows.map(t => `
+    <article class="tk ${openIds.has(t.id) ? 'open' : ''}" data-id="${esc(t.id)}">
+      <div class="tk-head" tabindex="0" role="button" aria-expanded="${openIds.has(t.id)}">
+        <div class="tk-id">${esc(t.id)}</div>
+        <div class="tk-title">${esc(label(t.category))}: ${esc(t.description)}</div>
+        <div class="badges"><span class="b p-${esc(t.priority)}">${esc(t.priority)}</span><span class="b s-${esc(t.status.replace(/\s/g, ""))}">${esc(t.status)}</span></div>
+        <div class="tk-meta">${esc(t.location)} · ${esc(t.name)} (${esc(t.empId)}) · ${when(t.createdAt)}</div>
+      </div>
+      <div class="tk-body">
+        <dl class="kv">
+          <dt>Problem</dt><dd>${esc(t.description)}</dd>
+          <dt>Raised by</dt><dd>${esc(t.name)} (${esc(t.empId)})${t.empDept ? ', ' + esc(t.empDept) : ''}</dd>
+          <dt>Contact</dt><dd>${esc([t.phone, t.email].filter(Boolean).join(' / ') || '-')}</dd>
+        </dl>
+        <div class="hist">${t.history.map(h => `<div><b>${esc(h.status)}</b> by ${esc(h.by)} <small>${when(h.at)}</small>${h.remark ? `<br>${esc(h.remark)}` : ''}</div>`).join('')}</div>
+        <form class="upd" data-id="${esc(t.id)}">
+          <div><label>Status</label><select name="status">${META.statuses.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div><label>Updated by</label><input name="by" value="${esc(ME.name)}" readonly title="Status changes are recorded under your sign-in name"></div>
+          <div><label>Remark</label><input name="remark" maxlength="500"></div>
+          <button type="submit">Update</button>
+        </form>
+      </div>
+    </article>`).join('') : `<div class="empty">${TICKETS.length ? 'No tickets match this view.' : (ME.role === 'admin' ? 'No tickets yet.' : 'You have not raised any tickets yet.')}</div>`;
+}
+
+$('#list').addEventListener('click', e => {
+  const head = e.target.closest('.tk-head'); if (!head) return;
+  const tk = head.parentElement; tk.classList.toggle('open'); head.setAttribute('aria-expanded', tk.classList.contains('open'));
+});
+$('#list').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tk-head')) { e.preventDefault(); e.target.click(); } });
+$('#list').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, data = Object.fromEntries(new FormData(f));
+  const btn = f.querySelector('button'); btn.disabled = true;
+  try { await api('/api/tickets/' + encodeURIComponent(f.dataset.id), { method: 'PATCH', body: JSON.stringify(data) }); await refresh(); }
+  catch (err) { alert(err.message); }
+  finally { btn.disabled = false; }
+});
+
+$('#f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('#msg'); msg.className = 'msg';
+  const data = Object.fromEntries(new FormData(e.target));
+  const cat = document.querySelector('.cat.on');
+  data.category = cat ? cat.dataset.k : '';
+  if (!data.category) { msg.className = 'msg err'; msg.textContent = 'Please choose the problem type.'; return; }
+  $('#submit').disabled = true;
+  try {
+    const t = await api('/api/tickets', { method: 'POST', body: JSON.stringify(data) });
+    try { localStorage.setItem('helpdesk-me', JSON.stringify({ name: data.name, empId: data.empId, empDept: data.empDept, phone: data.phone, email: data.email })); } catch {}
+    msg.className = 'msg ok';
+    msg.textContent = `Ticket ${t.id} raised. The ${label(t.category)} department and management have been notified by email.`;
+    $('#block').value = ''; $('#roomNo').value = ''; $('#description').value = ''; $('#priority').value = 'Medium';
+    document.querySelectorAll('.cat').forEach(c => { c.classList.remove('on'); c.setAttribute('aria-checked', 'false'); });
+    await refresh();
+  } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; }
+  finally { $('#submit').disabled = false; }
+});
+
+init().catch(err => { $('#list').innerHTML = `<div class="empty">Could not reach the server: ${esc(err.message)}</div>`; });
+</script>
+</body>
+</html>
