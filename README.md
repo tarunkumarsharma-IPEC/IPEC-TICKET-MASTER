@@ -132,3 +132,5 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 - The site runs on plain HTTP inside the campus network. Before it is reachable from outside the campus, put it behind HTTPS.
 - Storage is MySQL, so many people can raise and update tickets at the same time; each change runs in a transaction.
 # HelpDesk-Ticketing-System
+#   I P E C - T I C K E T - M A S T E R  
+ 
