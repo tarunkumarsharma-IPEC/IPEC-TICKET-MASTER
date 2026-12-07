@@ -254,7 +254,9 @@ $('#v-signup').addEventListener('submit', async e => {
     const r = await post('/api/signup', data);
     if (r.step === 'verify') {
       SU_EMAIL = r.email;
-      $('#v-hint').textContent = `We sent a 6-digit code to ${r.email}. Type it below. The code works for ${r.codeMinutes} minutes (check the Spam folder too).`;
+      $('#v-hint').textContent = `We sent a 6-digit code to ${r.email} (subject "Confirm your email address for the IPEC HelpDesk"). ` +
+        `Type it below; it works for ${r.codeMinutes} minutes. Not in your Inbox after a minute or two? Look in the Spam folder. ` +
+        `If it still does not arrive, tell the HelpDesk admin: they can approve your request without the code.`;
       $('#v-code').value = ''; $('.msg', $('#v-verify')).className = 'msg';
       showView('v-verify');
     } else signupDone(r);

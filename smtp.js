@@ -1,6 +1,6 @@
 // Minimal SMTP client using only Node.js built-ins (no npm install needed).
 // Supports implicit TLS (port 465, secure: true) and STARTTLS (port 587, secure: false),
-// with AUTH LOGIN. Messages are sent as UTF-8 HTML, base64-encoded.
+// with AUTH LOGIN. Messages are sent as UTF-8 plain text + HTML (multipart/alternative), base64-encoded.
 
 const net = require('net');
 const tls = require('tls');
@@ -21,8 +21,23 @@ function encodeFrom(from) {
   return m && m[1] ? `${encodeHeader(m[1].replace(/^"|"$/g, ''))} <${m[2]}>` : addressOf(from);
 }
 
+// Plain-text copy of the HTML: mail servers trust messages that carry both versions more than HTML only
+function htmlToText(html) {
+  return String(html)
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/gi, (m, href, text) => (text.replace(/<[^>]+>/g, '') === href ? href : `${text} (${href})`))
+    .replace(/<\/(p|div|tr|h\d|li|table)>|<br\s*\/?>/gi, '\n').replace(/<\/t[dh]>/gi, '  ').replace(/<li[^>]*>/gi, '- ')
+    .replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
+
 function buildMessage({ from, to, cc, subject, html }) {
-  const body = Buffer.from(html, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
+  const boundary = `=_hd_${crypto.randomBytes(12).toString('hex')}`;
+  const body = [
+    `--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(htmlToText(html)),
+    `--${boundary}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(html),
+    `--${boundary}--`, '',
+  ].join('\r\n');
   const domain = addressOf(from).split('@')[1] || 'localhost';
   const headers = [
     `From: ${encodeFrom(from)}`,
@@ -32,8 +47,7 @@ function buildMessage({ from, to, cc, subject, html }) {
     `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${crypto.randomUUID()}@${domain}>`,
     'MIME-Version: 1.0',
-    'Content-Type: text/html; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
   return headers.join('\r\n') + '\r\n\r\n' + body;
 }
@@ -120,4 +134,4 @@ async function sendMail(smtp, { to, cc = [], subject, html }) {
   }
 }
 
-module.exports = { sendMail };
+module.exports = { sendMail, buildMessage, htmlToText };

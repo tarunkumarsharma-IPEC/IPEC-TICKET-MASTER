@@ -76,6 +76,7 @@ A first-time user clicks **Create an account** on the login page:
 
 1. They fill in **User ID** (Employee ID / Roll No.), **full name**, **college email**, **department** and a **password** (same rules as above).
 2. A **6-digit code** is emailed to them (valid 15 minutes); they type it in to prove the email address is theirs. "Send a new code" works once a minute, at most 5 times.
+   The email has the subject "Confirm your email address for the IPEC HelpDesk" and is sent as plain text + HTML. If it does not arrive, it is usually in **Spam**. If it never comes, the request still shows on the Manage Users screen as **"Code not confirmed yet"**, and an admin who knows the person can approve it anyway (the change log notes that the code was not confirmed).
 3. The request waits for an **admin to approve it** on the Manage Users screen. The admins are emailed about each new request, and the person is emailed when it is approved or rejected.
 4. They then sign in with their User ID and the password they chose. Until then, signing in with that User ID and password says whether the request is waiting, unfinished or rejected.
 

@@ -91,11 +91,13 @@ async function sendCode(r, opts) {
      WHERE id = ?`, [sha256(`${r.id}:${code}`), addMinutes(t, CODE_MINUTES), t, t, r.id]);
   const sent = await opts.send({
     to: [r.email],
-    subject: `Your IPEC HelpDesk sign-up code: ${code}`,
+    // The code is only in the body: a code in the subject looks like spam to mail filters (and would land in the email log)
+    subject: 'Confirm your email address for the IPEC HelpDesk',
     html: box(`<p>Dear ${esc(r.full_name)},</p>
-      <p>Use this code to confirm your email address for the IPEC HelpDesk Ticketing System (User ID ${esc(r.user_id)}):</p>
+      <p>You asked for an account on the IPEC HelpDesk Ticketing System with User ID ${esc(r.user_id)}.
+      To confirm your email address, type this code on the sign-up page:</p>
       <p style="font-size:26px;font-weight:bold;letter-spacing:6px;font-family:Consolas,monospace">${code}</p>
-      <p style="color:#666">The code works for ${CODE_MINUTES} minutes. If you did not sign up, ignore this email: no account is created.</p>`),
+      <p style="color:#666">The code works for ${CODE_MINUTES} minutes. If you did not ask for an account, you can ignore this email: no account is created.</p>`),
   });
   if (!sent) throw new UserError('The code could not be emailed right now. Please try again in a few minutes, or ask the HelpDesk admin to add your account.', 503);
 }
@@ -232,17 +234,21 @@ async function verify(b, set, opts) {
 
 // ---------- Admin: approve / reject (Manage Users page) ----------
 const toRequest = (r) => ({
-  id: r.id, userId: r.user_id, name: r.full_name, email: r.email, department: r.department,
-  emailVerified: !!r.email_verified, createdAt: r.created_at.toISOString(),
+  id: r.id, userId: r.user_id, name: r.full_name, email: r.email, department: r.department, status: r.status,
+  emailVerified: !!r.email_verified, codesSent: r.codes_sent, createdAt: r.created_at.toISOString(),
 });
 
+// Waiting for approval, plus sign-ups whose email code was not (yet) confirmed: if the code never
+// arrives (spam filter, wrong mailbox), the admin can still check the person and approve them.
 async function listPending() {
-  const [rows] = await pool().query("SELECT * FROM signup_requests WHERE status = 'pending' ORDER BY created_at");
+  const [rows] = await pool().query("SELECT * FROM signup_requests WHERE status IN ('pending','unverified') ORDER BY status = 'unverified', created_at");
   return rows.map(toRequest);
 }
 
 async function countPending() {
-  const [[{ n }]] = await pool().query("SELECT COUNT(*) AS n FROM signup_requests WHERE status = 'pending'");
+  // Waiting for approval, or stuck: the email code has expired without being confirmed
+  const [[{ n }]] = await pool().query(
+    "SELECT COUNT(*) AS n FROM signup_requests WHERE status = 'pending' OR (status = 'unverified' AND code_expires_at < ?)", [new Date()]);
   return Number(n);
 }
 
@@ -255,7 +261,8 @@ async function createAccount(actor, id, opts) {
     const [rows] = await conn.query('SELECT * FROM signup_requests WHERE id = ? FOR UPDATE', [Number(id)]);
     r = rows[0];
     if (!r) throw new UserError('No such sign-up request.', 404);
-    if (r.status !== 'pending') throw new UserError(`This request was already ${r.status === 'approved' ? 'approved' : r.status === 'rejected' ? 'rejected' : 'changed'}.`, 409);
+    // An admin may also approve a sign-up whose email code never arrived; without an admin, the code is required
+    if (!(r.status === 'pending' || (actor && r.status === 'unverified'))) throw new UserError(`This request was already ${r.status === 'approved' ? 'approved' : r.status === 'rejected' ? 'rejected' : 'changed'}.`, 409);
     const [taken] = await conn.query('SELECT id FROM users WHERE user_id = ?', [r.user_id]);
     if (taken.length) throw new UserError(`User ID ${r.user_id} already has an account. Reject this request instead.`, 409);
     const t = new Date();
@@ -265,7 +272,7 @@ async function createAccount(actor, id, opts) {
     await conn.query("UPDATE signup_requests SET status = 'approved', decided_at = ?, decided_by = ?, updated_at = ? WHERE id = ?",
       [t, actor ? actor.user_id : null, t, r.id]);
     await audit(actor || { user_id: r.user_id }, actor ? 'approve-signup' : 'signup',
-      r.user_id, `${r.full_name}; ${r.department}; ${r.email}${actor ? '' : ' (email checked, no approval needed)'}`, conn);
+      r.user_id, `${r.full_name}; ${r.department}; ${r.email}${actor ? (r.email_verified ? '' : ' (email code not confirmed)') : ' (email checked, no approval needed)'}`, conn);
     await conn.commit();
   } catch (err) {
     await conn.rollback().catch(() => {});
@@ -280,11 +287,11 @@ async function createAccount(actor, id, opts) {
 
 async function reject(actor, id, reason, opts) {
   const r = await getRequest(id);
-  if (r.status !== 'pending') throw new UserError('This request was already handled.', 409);
+  if (!['pending', 'unverified'].includes(r.status)) throw new UserError('This request was already handled.', 409);
   reason = String(reason || '').trim().slice(0, 500);
   const t = new Date();
   const [res] = await pool().query(
-    "UPDATE signup_requests SET status = 'rejected', decided_at = ?, decided_by = ?, reject_reason = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
+    "UPDATE signup_requests SET status = 'rejected', decided_at = ?, decided_by = ?, reject_reason = ?, updated_at = ? WHERE id = ? AND status IN ('pending','unverified')",
     [t, actor.user_id, reason, t, r.id]);
   if (!res.affectedRows) throw new UserError('This request was already handled.', 409);
   await audit(actor, 'reject-signup', r.user_id, `${r.full_name}; ${r.email}${reason ? '; reason: ' + reason : ''}`);

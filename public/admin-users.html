@@ -130,8 +130,9 @@
     </div>
   </div>
   <section class="signups" id="signups" hidden aria-labelledby="su-title">
-    <h2 id="su-title">Sign-up requests waiting for approval <span class="pill" id="su-count"></span></h2>
-    <p class="hint" style="margin:0 0 8px">These people asked for an account from the login page. Approve to create the account (role User, with the password they chose); they are emailed either way.</p>
+    <h2 id="su-title">Sign-up requests <span class="pill" id="su-count"></span></h2>
+    <p class="hint" style="margin:0 0 8px">These people asked for an account from the login page. Approve to create the account (role User, with the password they chose); they are emailed either way.
+      "Code not confirmed yet" means they have not typed the emailed code: if it never arrived, you can still approve them once you know who they are.</p>
     <div class="panel">
       <table>
         <thead><tr><th>User ID</th><th>Name</th><th>Department</th><th>Email</th><th>Requested</th><th style="text-align:right">Actions</th></tr></thead>
@@ -271,7 +272,9 @@ async function loadSignups() {
   $('#su-count').textContent = SIGNUPS.length;
   $('#su-rows').innerHTML = SIGNUPS.map((s) => `<tr>
     <td class="uid">${esc(s.userId)}</td><td>${esc(s.name)}</td><td>${esc(s.department)}</td>
-    <td>${esc(s.email)} ${s.emailVerified ? '<span class="b b-ok" title="The person typed the code sent to this address">Email checked</span>' : '<span class="b b-warn" title="Email sending was off, so this address was not checked">Not checked</span>'}</td>
+    <td>${esc(s.email)} ${s.emailVerified ? '<span class="b b-ok" title="The person typed the code sent to this address">Email checked</span>'
+      : s.status === 'unverified' ? `<span class="b b-warn" title="${s.codesSent} code${s.codesSent === 1 ? '' : 's'} emailed, none typed in yet. If the person says the code never arrived (check their Spam folder), you can still approve them after checking who they are.">Code not confirmed yet</span>`
+      : '<span class="b b-warn" title="Email sending was off, so this address was not checked">Not checked</span>'}</td>
     <td>${esc(when(s.createdAt))}</td>
     <td class="actions"><button type="button" class="ok" data-su="approve" data-id="${s.id}">Approve</button><button type="button" class="del" data-su="reject" data-id="${s.id}">Reject</button></td>
   </tr>`).join('');
@@ -282,6 +285,7 @@ $('#su-rows').addEventListener('click', (e) => {
   const s = SIGNUPS.find((x) => x.id === Number(b.dataset.id)); if (!s) return;
   const who = `${s.userId} – ${s.name}`;
   if (b.dataset.su === 'approve') return confirmAct('Approve sign-up',
+    (s.emailVerified ? '' : `${s.name} has not confirmed the email code, so ${s.email} is not proven to be theirs. Approve only if you know this person. `) +
     `Create an account for ${who} (${s.department}, ${s.email})? They get the role User and sign in with the password they chose. They are emailed that the account is ready.`,
     'Approve', 'primary', async () => {
       await api(`/api/admin/signups/${s.id}/approve`, 'POST'); await load(); flash(`Account created for ${s.userId}.`);
