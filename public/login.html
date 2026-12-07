@@ -36,6 +36,16 @@
   .msg{display:none;margin-top:14px;padding:9px 12px;border-radius:8px;font-size:13.5px}
   .msg.ok{display:block;background:var(--ok-bg);color:var(--ok)} .msg.err{display:block;background:var(--err-bg);color:var(--err)}
   .rules{margin:8px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted)}
+  .newuser{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13.5px;color:var(--muted)}
+  .newuser[hidden]{display:none}
+  .outline{display:block;width:100%;text-align:center;border:1.5px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:10px;font:600 15px system-ui,sans-serif}
+  .outline:hover{background:#e8f0fb;text-decoration:none}
+  select{width:100%;font:inherit;padding:10px 12px;border:1px solid #c5ced8;border-radius:8px;background:#fff;color:var(--ink)}
+  select:focus{outline:2px solid var(--blue);outline-offset:-1px}
+  .code{font:700 24px Consolas,"Courier New",monospace;letter-spacing:10px;text-align:center}
+  .linkbtn{border:0;background:none;color:var(--blue);font:600 13.5px system-ui,sans-serif;padding:0;cursor:pointer}
+  .linkbtn:hover{text-decoration:underline} .linkbtn:disabled{color:var(--muted);cursor:default;text-decoration:none}
+  .done-icon{width:54px;height:54px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;font-size:28px;font-weight:700;margin:6px auto 4px}
   footer{margin-top:16px;font-size:12px;color:var(--muted);text-align:center}
   @media (max-width:420px){ .head{padding:16px 18px 2px} form{padding:12px 18px 20px} }
 </style>
@@ -57,6 +67,51 @@
     <div class="links"><a href="/forgot-password">Forgot password?</a><a href="/change-password">Change password</a></div>
     <button class="submit" type="submit">Submit</button>
     <div class="msg" role="status"></div>
+    <div class="newuser" id="signup-link" hidden>
+      <span>New user?</span>
+      <a class="outline" href="/signup">Create an account</a>
+    </div>
+  </form>
+
+  <!-- Sign up, step 1: details -->
+  <form id="v-signup" novalidate>
+    <h2>Create an account</h2>
+    <p class="hint" id="s-hint">Fill in your details. We will email you a 6-digit code to confirm your email address.</p>
+    <label for="s-user">User ID (Employee ID / Roll No.)</label>
+    <input id="s-user" name="userId" maxlength="50" autocomplete="username" required>
+    <label for="s-name">Full name</label>
+    <input id="s-name" name="name" maxlength="200" autocomplete="name" required>
+    <label for="s-email">College email</label>
+    <input id="s-email" name="email" type="email" maxlength="200" autocomplete="email" required>
+    <label for="s-dept">Department</label>
+    <div id="s-dept-wrap"><input id="s-dept" name="department" maxlength="200" list="s-depts" placeholder="e.g. CSE" required><datalist id="s-depts"></datalist></div>
+    <label for="s-pass">Password</label>
+    <div class="field"><input id="s-pass" name="password" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <label for="s-confirm">Confirm password</label>
+    <div class="field"><input id="s-confirm" name="confirmPassword" type="password" autocomplete="new-password" required><button type="button" class="show" aria-label="Show password">Show</button></div>
+    <ul class="rules"><li>At least 8 characters</li><li>At least one letter and one number</li><li>Must not contain your User ID</li></ul>
+    <button class="submit" type="submit">Create account</button>
+    <div class="msg" role="status"></div>
+    <div class="back">Already have an account? <a href="/login">Sign in</a></div>
+  </form>
+
+  <!-- Sign up, step 2: emailed code -->
+  <form id="v-verify" novalidate>
+    <h2>Check your email</h2>
+    <p class="hint" id="v-hint"></p>
+    <label for="v-code">6-digit code</label>
+    <input id="v-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" class="code" required>
+    <button class="submit" type="submit">Confirm email</button>
+    <div class="links"><button type="button" class="linkbtn" id="v-resend">Send a new code</button><button type="button" class="linkbtn" id="v-restart">Change my details</button></div>
+    <div class="msg" role="status"></div>
+  </form>
+
+  <!-- Sign up, finished -->
+  <form id="v-done" novalidate>
+    <div class="done-icon" aria-hidden="true">&#10003;</div>
+    <h2 id="d-title" style="text-align:center"></h2>
+    <p class="hint" id="d-text" style="text-align:center"></p>
+    <a class="submit" href="/login" style="text-align:center;text-decoration:none">Go to sign in</a>
   </form>
 
   <!-- Forgot password -->
@@ -103,10 +158,20 @@
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
-const views = { '/login': 'v-login', '/forgot-password': 'v-forgot', '/reset-password': 'v-reset', '/change-password': 'v-change' };
+const views = { '/login': 'v-login', '/forgot-password': 'v-forgot', '/reset-password': 'v-reset', '/change-password': 'v-change', '/signup': 'v-signup' };
 const viewId = views[location.pathname] || 'v-login';
 const form = document.getElementById(viewId);
 form.classList.add('on');
+if (viewId === 'v-signup') {
+  $('#sub').textContent = 'New user? Create your account to raise and track tickets';
+  document.title = 'Create an account - IPEC HelpDesk Ticketing System';
+}
+function showView(id) {
+  document.querySelectorAll('form.on').forEach(f => f.classList.remove('on'));
+  const f = document.getElementById(id); f.classList.add('on');
+  (f.querySelector('input:not([type=hidden])') || f.querySelector('a,button')).focus();
+  return f;
+}
 const params = new URLSearchParams(location.search);
 
 function say(f, text, ok) { const m = $('.msg', f); m.className = 'msg ' + (ok ? 'ok' : 'err'); m.textContent = text; }
@@ -146,8 +211,79 @@ if (params.get('reason') === 'expired') say(form, 'Your session has ended. Pleas
 if (params.get('changed') === '1') say(form, 'Password changed. Please sign in with your new password.', true);
 if (params.get('reset') === '1') say(form, 'Your password has been reset. Please sign in with your new password.', true);
 
+// ---------- Sign up ----------
+let SIGNUP = null, SU_EMAIL = '';
+fetch('/api/signup/meta').then(r => r.ok ? r.json() : null).then(m => {
+  SIGNUP = m;
+  if (!m || !m.enabled) {
+    if (viewId === 'v-signup') say(form, 'Sign-up is switched off. Please ask the HelpDesk admin to create your account.');
+    if (viewId === 'v-signup') $('.submit', form).disabled = true;
+    return;
+  }
+  $('#signup-link').hidden = false;
+  if (m.domains.length) $('#s-email').placeholder = 'name@' + m.domains[0];
+  if (m.fixedDepartments) {
+    $('#s-dept-wrap').innerHTML = `<select id="s-dept" name="department" required><option value="">Choose your department</option>${
+      m.departments.map(d => `<option>${d.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</option>`).join('')}</select>`;
+  } else {
+    const dl = $('#s-depts'); m.departments.forEach(d => { const o = document.createElement('option'); o.value = d; dl.append(o); });
+  }
+  $('#s-hint').textContent = (m.verifyEmail ? 'Fill in your details. We will email you a 6-digit code to confirm your email address.' : 'Fill in your details.') +
+    (m.requireApproval ? ' The HelpDesk admin then approves your account, and you get an email when it is ready.' : '');
+}).catch(() => {});
+
+function signupDone(r) {
+  const f = showView('v-done');
+  if (r.step === 'approved') {
+    $('#d-title').textContent = 'Your account is ready';
+    $('#d-text').textContent = `Sign in with User ID ${r.userId} and the password you chose.`;
+  } else {
+    $('#d-title').textContent = 'Request sent';
+    $('#d-text').textContent = 'Your request is waiting for the HelpDesk admin to approve it. You will get an email when your account is ready; then sign in with your User ID and the password you chose.';
+  }
+  return f;
+}
+
+$('#v-signup').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, btn = $('.submit', f), data = Object.fromEntries(new FormData(f));
+  const missing = [['userId', 'User ID'], ['name', 'Full name'], ['email', 'College email'], ['department', 'Department'], ['password', 'Password']].find(([k]) => !String(data[k] || '').trim());
+  if (missing) return say(f, `${missing[1]} is required.`);
+  btn.disabled = true; btn.textContent = 'Please wait…';
+  try {
+    const r = await post('/api/signup', data);
+    if (r.step === 'verify') {
+      SU_EMAIL = r.email;
+      $('#v-hint').textContent = `We sent a 6-digit code to ${r.email}. Type it below. The code works for ${r.codeMinutes} minutes (check the Spam folder too).`;
+      $('#v-code').value = ''; $('.msg', $('#v-verify')).className = 'msg';
+      showView('v-verify');
+    } else signupDone(r);
+  } catch (err) { say(f, err.message); }
+  finally { btn.disabled = false; btn.textContent = 'Create account'; }
+});
+
+$('#v-verify').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, btn = $('.submit', f), code = $('#v-code').value.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return say(f, 'Please type the 6-digit code from the email.');
+  btn.disabled = true;
+  try { signupDone(await post('/api/signup/verify', { email: SU_EMAIL, code })); }
+  catch (err) { say(f, err.message); }
+  finally { btn.disabled = false; }
+});
+$('#v-resend').addEventListener('click', async () => {
+  const b = $('#v-resend'), f = $('#v-verify'); b.disabled = true;
+  try {
+    await post('/api/signup/resend', { email: SU_EMAIL });
+    say(f, `A new code has been sent to ${SU_EMAIL}.`, true); $('#v-code').value = ''; $('#v-code').focus();
+    setTimeout(() => { b.disabled = false; }, 60000); // one code a minute
+  } catch (err) { say(f, err.message); b.disabled = false; }
+});
+$('#v-restart').addEventListener('click', () => { $('#s-pass').value = ''; $('#s-confirm').value = ''; $('.msg', $('#v-signup')).className = 'msg'; showView('v-signup'); });
+
 form.addEventListener('submit', async e => {
   e.preventDefault();
+  if (viewId === 'v-signup') return; // handled above
   const data = Object.fromEntries(new FormData(form));
   const btn = $('.submit', form); btn.disabled = true;
   try {

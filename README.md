@@ -38,7 +38,8 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 
 | Screen | Address | What it does |
 |---|---|---|
-| Login | `/login` | User ID, password (Show/Hide), Forgot password, Change password, Submit |
+| Login | `/login` | User ID, password (Show/Hide), Forgot password, Change password, Submit, and **New user? Create an account** |
+| Sign up | `/signup` | A first-time user asks for an account (see "Sign-up for new users" below) |
 | Forgot password | `/forgot-password` | Emails a one-time link to the address on the account; it works for 30 minutes |
 | Reset password | `/reset-password?token=…` | Opened from that email; sets a new password |
 | Change password | `/change-password` | Signed in: current + new password. From the login page: User ID + current + new password |
@@ -53,7 +54,7 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 
 ### Managing accounts: the Manage Users screen
 
-Admins see a **Manage users** link in the header (address `/admin/users`). Normal users cannot open it.
+Admins see a **Manage Users** button in the blue account bar (address `/admin/users`); it shows an orange **"1 new"** badge when sign-up requests are waiting. Normal users cannot open it.
 
 | Action | What happens |
 |---|---|
@@ -64,9 +65,33 @@ Admins see a **Manage users** link in the header (address `/admin/users`). Norma
 | **Disable / Enable** | Disabled accounts cannot sign in and are signed out at once; tickets and history are kept |
 | **Unlock** | Ends the 15-minute lock after 5 wrong passwords |
 | **Delete** | Only for an account that has **never raised a ticket**, after a "cannot be undone" confirmation. Otherwise the screen offers **Disable instead** |
-| **Change log** | Every add, import, edit, reset, disable, enable, unlock and delete, with who did it and when (table `user_audit`) |
+| **Sign-up requests** | A yellow panel at the top lists people waiting for approval (User ID, name, department, email, whether the email was checked). **Approve** creates the account (role User, with the password they chose); **Reject** asks for an optional reason. They are emailed either way |
+| **Change log** | Every add, import, edit, reset, disable, enable, unlock, delete, sign-up, approval and rejection, with who did it and when (table `user_audit`) |
 
 Safety rules: an admin cannot disable, delete or reset their own account, or remove their own admin role; and there must always be at least one active admin.
+
+### Sign-up for new users
+
+A first-time user clicks **Create an account** on the login page:
+
+1. They fill in **User ID** (Employee ID / Roll No.), **full name**, **college email**, **department** and a **password** (same rules as above).
+2. A **6-digit code** is emailed to them (valid 15 minutes); they type it in to prove the email address is theirs. "Send a new code" works once a minute, at most 5 times.
+3. The request waits for an **admin to approve it** on the Manage Users screen. The admins are emailed about each new request, and the person is emailed when it is approved or rejected.
+4. They then sign in with their User ID and the password they chose. Until then, signing in with that User ID and password says whether the request is waiting, unfinished or rejected.
+
+Rules: sign-up always creates a normal **user** (only an admin can give admin rights); a User ID or email address that already has an account is refused ("use Forgot password"); 5 wrong codes stop that code; at most 10 sign-ups an hour from one network address; unfinished sign-ups are deleted after a day. The password is stored only as a scrypt hash and the code only as a SHA-256 hash.
+
+Settings (optional) in config.json, section `"signup"`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false` hides "Create an account" and turns sign-up off |
+| `requireApproval` | `true` | `false` creates the account straight after the email code is confirmed |
+| `verifyEmail` | `true` | Email the 6-digit code. If email sending is off, the code step is skipped and admin approval is always required |
+| `allowedEmailDomains` | `[]` (any) | e.g. `["ipec.org.in"]`: only college email addresses can sign up |
+| `departments` | `[]` | e.g. `["CSE", "IT", "ECE"]`: a fixed drop-down list. Empty = a free box that suggests the departments already in use |
+
+The `signup_requests` table is created by `signup.sql` (already applied here) or, on a new install, by `auth.sql`.
 
 From the command line (on the server PC) the older tools still work: `Add-Helpdesk-User.ps1`, `node manage-users.js list`, `node manage-users.js disable <UserID>` / `enable <UserID>`.
 
@@ -100,6 +125,7 @@ Edit **config.json**:
 | `notifyManagementOn` | `"created"` copies management on new tickets; `"status"` also copies them on status changes. Remove `"status"` if that's too many emails |
 | `emailEmployeeOnStatusChange` | `true` emails the employee when their ticket's status changes |
 | `tempPasswordDays` | Optional: how many days a temporary password works (default 7) |
+| `signup` | Optional: sign-up settings (see "Sign-up for new users") |
 
 ## Switching on real email
 
@@ -121,6 +147,7 @@ All tickets are stored in the MySQL database `helpdesk`:
 | `ticket_history` | Every status change: ticket, time, new status, who changed it, remark (linked to `tickets` by a foreign key) |
 | `users`, `sessions`, `password_resets` | Accounts (including when a temporary password expires), sign-ins and reset links (see auth.sql) |
 | `user_audit` | Change log of the Manage Users screen: time, admin, action, User ID, details |
+| `signup_requests` | Sign-up requests from the login page: details, password hash, status (unverified / pending / approved / rejected), code hash and expiry, who decided and why |
 
 **Relation between users and tickets:** `tickets.created_by` is a foreign key to `users.id` (`fk_ticket_user`, one user → many tickets). If an account is deleted, its tickets are kept and `created_by` becomes empty (ON DELETE SET NULL); only an admin then sees them. Tickets raised before sign-in existed were linked by matching their Employee ID to a User ID; those with no matching account are visible to admins only.
 
@@ -141,6 +168,8 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | `public/admin-users.html` | The Manage Users screen (admins only) |
 | `users-admin.js` | Manage Users logic: add, import, edit, reset, disable/enable, unlock, delete, change log |
 | `user-admin.sql` | Adds temporary-password expiry and the `user_audit` table (already applied here) |
+| `signup.js` | Sign-up for new users: form checks, emailed code, admin approve / reject, sign-in hints |
+| `signup.sql` | Adds the `signup_requests` table (already applied here) |
 | `Reset-MySQL-Root.ps1` | Resets a forgotten MySQL root password |
 | `manage-users.js`, `Add-Helpdesk-User.ps1` | Command-line: add, list, disable and enable accounts |
 | `Run-DB-Update.ps1` | Applies a database update file as MySQL root |

@@ -241,4 +241,4 @@ async function deleteUser(actor, id) {
   }
 }
 
-module.exports = { UserError, listUsers, listAudit, createUser, importUsers, updateUser, resetPassword, setActive, unlock, deleteUser, MAX_IMPORT };
+module.exports = { UserError, audit, listUsers, listAudit, createUser, importUsers, updateUser, resetPassword, setActive, unlock, deleteUser, MAX_IMPORT };

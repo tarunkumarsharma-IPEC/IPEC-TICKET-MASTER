@@ -78,6 +78,12 @@
   .pw{font-family:Consolas,"Courier New",monospace;font-size:15px;font-weight:700;letter-spacing:.5px;background:#f4f6f8;border:1px dashed #b8c2cc;padding:3px 8px;border-radius:6px;white-space:nowrap}
   .rtable td,.rtable th{padding:6px 8px;font-size:13px}
   .warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+  .signups{background:#fffbea;border:1.5px solid #f2c94c;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+  .signups h2{font-size:15.5px;margin:0 0 4px;color:#7a5200;display:flex;align-items:center;gap:8px}
+  .pill{background:#b45309;color:#fff;border-radius:999px;font-size:12px;padding:1px 9px}
+  .signups td.actions button.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+  .signups td.actions button.ok:hover{background:#166534;color:#fff}
+  textarea{font:inherit;width:100%;padding:7px 10px;border:1px solid #c9cfc9;border-radius:7px;resize:vertical;min-height:70px}
   #print{display:none}
   @media print{
     body>*:not(#print){display:none !important}
@@ -123,6 +129,16 @@
       <button type="button" id="btn-log">Change log</button>
     </div>
   </div>
+  <section class="signups" id="signups" hidden aria-labelledby="su-title">
+    <h2 id="su-title">Sign-up requests waiting for approval <span class="pill" id="su-count"></span></h2>
+    <p class="hint" style="margin:0 0 8px">These people asked for an account from the login page. Approve to create the account (role User, with the password they chose); they are emailed either way.</p>
+    <div class="panel">
+      <table>
+        <thead><tr><th>User ID</th><th>Name</th><th>Department</th><th>Email</th><th>Requested</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="su-rows"></tbody>
+      </table>
+    </div>
+  </section>
   <div class="note" id="mailnote" hidden>Email sending is switched off, so temporary passwords will be shown on screen for you to hand over.</div>
   <div class="toolbar">
     <input id="q" type="search" placeholder="Search User ID, name, email, department" aria-label="Search users">
@@ -192,6 +208,20 @@
   <div class="df"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="c-ok">OK</button></div>
 </dialog>
 
+<!-- Reject a sign-up request -->
+<dialog id="dlg-reject" aria-labelledby="rj-title">
+  <form id="f-reject" novalidate>
+    <div class="dh"><h2 id="rj-title">Reject sign-up request</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+    <div class="db">
+      <p id="rj-text" style="margin:0"></p>
+      <label for="rj-reason">Reason (optional, sent to the person)</label>
+      <textarea id="rj-reason" maxlength="500" placeholder="e.g. Not a staff member of IPEC"></textarea>
+      <div class="msg" id="rj-msg" role="alert"></div>
+    </div>
+    <div class="df"><button type="button" data-close>Cancel</button><button type="submit" class="danger" id="rj-ok">Reject request</button></div>
+  </form>
+</dialog>
+
 <!-- Change log -->
 <dialog id="dlg-log" class="wide" aria-labelledby="l-title">
   <div class="dh"><h2 id="l-title">Change log</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
@@ -230,7 +260,46 @@ async function load() {
   USERS = r.users; TEMP_DAYS = r.tempDays; EMAIL_READY = r.emailReady;
   $('#mailnote').hidden = EMAIL_READY;
   render();
+  await loadSignups();
 }
+
+// ---------- Sign-up requests ----------
+let SIGNUPS = [];
+async function loadSignups() {
+  try { SIGNUPS = (await api('/api/admin/signups')).requests; } catch { SIGNUPS = []; }
+  $('#signups').hidden = !SIGNUPS.length;
+  $('#su-count').textContent = SIGNUPS.length;
+  $('#su-rows').innerHTML = SIGNUPS.map((s) => `<tr>
+    <td class="uid">${esc(s.userId)}</td><td>${esc(s.name)}</td><td>${esc(s.department)}</td>
+    <td>${esc(s.email)} ${s.emailVerified ? '<span class="b b-ok" title="The person typed the code sent to this address">Email checked</span>' : '<span class="b b-warn" title="Email sending was off, so this address was not checked">Not checked</span>'}</td>
+    <td>${esc(when(s.createdAt))}</td>
+    <td class="actions"><button type="button" class="ok" data-su="approve" data-id="${s.id}">Approve</button><button type="button" class="del" data-su="reject" data-id="${s.id}">Reject</button></td>
+  </tr>`).join('');
+}
+let REJECTING = null;
+$('#su-rows').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-su]'); if (!b) return;
+  const s = SIGNUPS.find((x) => x.id === Number(b.dataset.id)); if (!s) return;
+  const who = `${s.userId} – ${s.name}`;
+  if (b.dataset.su === 'approve') return confirmAct('Approve sign-up',
+    `Create an account for ${who} (${s.department}, ${s.email})? They get the role User and sign in with the password they chose. They are emailed that the account is ready.`,
+    'Approve', 'primary', async () => {
+      await api(`/api/admin/signups/${s.id}/approve`, 'POST'); await load(); flash(`Account created for ${s.userId}.`);
+    });
+  REJECTING = s;
+  $('#rj-text').textContent = `Reject the request from ${who} (${s.email})? No account is created. They are emailed that the request was not approved.`;
+  $('#rj-reason').value = ''; clearMsg($('#rj-msg'));
+  $('#dlg-reject').showModal();
+});
+$('#f-reject').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#rj-ok'); btn.disabled = true;
+  try {
+    await api(`/api/admin/signups/${REJECTING.id}/reject`, 'POST', { reason: $('#rj-reason').value.trim() });
+    $('#dlg-reject').close(); await load(); flash(`Request from ${REJECTING.userId} was rejected.`);
+  } catch (err) { showMsg($('#rj-msg'), err.message); }
+  finally { btn.disabled = false; }
+});
 
 function statusBadges(u) {
   const b = [];
@@ -455,7 +524,8 @@ $('#i-go').addEventListener('click', async () => {
 });
 
 // ---------- Change log ----------
-const ACTIONS = { add: 'Added', import: 'Imported', edit: 'Edited', 'reset-password': 'Reset password', disable: 'Disabled', enable: 'Enabled', unlock: 'Unlocked', delete: 'Deleted' };
+const ACTIONS = { add: 'Added', import: 'Imported', edit: 'Edited', 'reset-password': 'Reset password', disable: 'Disabled', enable: 'Enabled', unlock: 'Unlocked', delete: 'Deleted',
+  signup: 'Signed up', 'approve-signup': 'Approved sign-up', 'reject-signup': 'Rejected sign-up' };
 $('#btn-log').addEventListener('click', async () => {
   $('#l-body').innerHTML = '<p class="hint">Loading…</p>'; $('#dlg-log').showModal();
   try {

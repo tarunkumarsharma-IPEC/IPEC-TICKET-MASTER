@@ -92,6 +92,8 @@
   .ub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
   .ub-btn.ub-main{background:#fff;color:#01458e;border-color:#fff}
   .ub-btn.ub-main:hover{background:#e8f0fb}
+  .ub-badge{background:#d97706;color:#fff;border-radius:999px;font-size:11.5px;font-weight:700;padding:1px 7px;margin-left:2px}
+  .ub-badge[hidden]{display:none}
   .ub-btn[hidden]{display:none}
   @media (max-width:900px){ .userbar{padding:8px 12px} .ub-actions{margin-left:0;width:100%} .ub-btn{flex:1;justify-content:center} }
 
@@ -143,7 +145,7 @@
   <div class="ub-actions">
     <a class="ub-btn ub-main" href="/admin/users" id="manage-users" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>
-      Manage Users</a>
+      Manage Users<span class="ub-badge" id="su-badge" hidden title="Sign-up requests waiting for approval"></span></a>
     <a class="ub-btn" href="/change-password">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18 5l2 2"/></svg>
       Change Password</a>
@@ -228,6 +230,9 @@ async function init() {
   // Admins see every ticket; everyone else sees only the tickets they raised
   $('#listh').textContent = ME.role === 'admin' ? 'All tickets' : 'My tickets';
   $('#manage-users').hidden = ME.role !== 'admin'; // the Manage Users screen is for admins only
+  if (ME.role === 'admin') fetch('/api/admin/signups/count').then(r => r.ok ? r.json() : null).then(c => {
+    if (c && c.pending) { const b = $('#su-badge'); b.textContent = `${c.pending} new`; b.hidden = false; b.title = `${c.pending} sign-up request${c.pending === 1 ? '' : 's'} waiting for approval`; }
+  }).catch(() => {});
   META = await api('/api/meta');
   $('#co').textContent = META.companyName;
   document.title = META.companyName + ' - Helpdesk Tickets';

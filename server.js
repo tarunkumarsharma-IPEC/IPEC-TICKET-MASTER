@@ -22,6 +22,7 @@ const BANNER = path.join(__dirname, 'public', 'ipec-banner.png');
 const ADMIN_USERS = path.join(__dirname, 'public', 'admin-users.html');
 const auth = require('./auth');
 const usersAdmin = require('./users-admin');
+const signup = require('./signup');
 const TEMP_DAYS = Number(config.tempPasswordDays) > 0 ? Number(config.tempPasswordDays) : 7; // how long a temporary password works
 const STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
@@ -172,15 +173,32 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- Pages and API calls that work without signing in ----------
     if (req.method === 'GET' && p === '/ipec-banner.png') return page(BANNER, 'image/png', 'public, max-age=86400');
-    if (req.method === 'GET' && ['/login', '/forgot-password', '/reset-password'].includes(p)) {
-      if (p === '/login' && await auth.currentUser(req)) return redirect('/');
+    if (req.method === 'GET' && ['/login', '/forgot-password', '/reset-password', '/signup'].includes(p)) {
+      if ((p === '/login' || p === '/signup') && await auth.currentUser(req)) return redirect('/');
       return page(LOGIN);
+    }
+    // ---------- Sign-up (first-time users) ----------
+    if (p.startsWith('/api/signup')) {
+      const set = signup.settings(config, emailReady);
+      const opts = { send, appUrl: config.appUrl };
+      if (req.method === 'GET' && p === '/api/signup/meta') return json(res, 200, await signup.meta(set));
+      if (req.method === 'POST' && p === '/api/signup') {
+        const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+        return json(res, 200, await signup.submit(await readBody(req), ip, set, opts));
+      }
+      if (req.method === 'POST' && p === '/api/signup/verify') return json(res, 200, await signup.verify(await readBody(req), set, opts));
+      if (req.method === 'POST' && p === '/api/signup/resend') return json(res, 200, await signup.resend(await readBody(req), set, opts));
     }
     if (req.method === 'GET' && p === '/change-password') return page(LOGIN); // signed in, or with User ID + current password
     if (req.method === 'POST' && p === '/api/login') {
       const b = await readBody(req);
-      const r = await auth.login(String(b.userId || '').trim(), String(b.password || ''));
-      if (r.error) return json(res, 401, { error: r.error });
+      const uid = String(b.userId || '').trim(), pw = String(b.password || '');
+      const r = await auth.login(uid, pw);
+      if (r.error) {
+        // No account yet, but a sign-up request with this User ID and password: say where it stands
+        const hint = /^Incorrect/.test(r.error) && uid && pw ? await signup.loginHint(uid, pw) : null;
+        return json(res, 401, { error: hint || r.error });
+      }
       res.setHeader('Set-Cookie', auth.sessionCookie(r.token));
       return json(res, 200, { user: r.user });
     }
@@ -249,6 +267,13 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/admin/users') return page(ADMIN_USERS);
       const opts = { send, appUrl: config.appUrl, tempDays: TEMP_DAYS };
       if (req.method === 'GET' && p === '/api/admin/users') return json(res, 200, { users: await usersAdmin.listUsers(), tempDays: TEMP_DAYS, emailReady });
+      if (req.method === 'GET' && p === '/api/admin/signups') return json(res, 200, { requests: await signup.listPending(), settings: signup.settings(config, emailReady) });
+      if (req.method === 'GET' && p === '/api/admin/signups/count') return json(res, 200, { pending: await signup.countPending() });
+      const sm = p.match(/^\/api\/admin\/signups\/(\d+)\/(approve|reject)$/);
+      if (req.method === 'POST' && sm) {
+        if (sm[2] === 'approve') return json(res, 200, await signup.createAccount(user, sm[1], opts));
+        return json(res, 200, await signup.reject(user, sm[1], (await readBody(req)).reason, opts));
+      }
       if (req.method === 'GET' && p === '/api/admin/audit') return json(res, 200, await usersAdmin.listAudit());
       if (req.method === 'POST' && p === '/api/admin/users') return json(res, 201, await usersAdmin.createUser(user, await readBody(req), opts));
       if (req.method === 'POST' && p === '/api/admin/users/import') {

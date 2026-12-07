@@ -59,6 +59,34 @@ CREATE TABLE IF NOT EXISTS user_audit (
   KEY idx_target (target_user_id)
 ) ENGINE=InnoDB;
 
+-- Sign-up requests from the login page (same as in signup.sql)
+CREATE TABLE IF NOT EXISTS signup_requests (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id         VARCHAR(50)  NOT NULL,
+  full_name       VARCHAR(200) NOT NULL,
+  email           VARCHAR(200) NOT NULL,
+  department      VARCHAR(200) NOT NULL DEFAULT '',
+  password_hash   VARCHAR(255) NOT NULL,
+  status          ENUM('unverified','pending','approved','rejected') NOT NULL DEFAULT 'unverified',
+  email_verified  TINYINT(1)   NOT NULL DEFAULT 0,
+  code_hash       CHAR(64)     NULL,
+  code_expires_at DATETIME(3)  NULL,
+  code_attempts   INT UNSIGNED NOT NULL DEFAULT 0,
+  codes_sent      INT UNSIGNED NOT NULL DEFAULT 0,
+  last_code_at    DATETIME(3)  NULL,
+  request_ip      VARCHAR(45)  NOT NULL DEFAULT '',
+  created_at      DATETIME(3)  NOT NULL,
+  updated_at      DATETIME(3)  NOT NULL,
+  decided_at      DATETIME(3)  NULL,
+  decided_by      VARCHAR(50)  NULL,
+  reject_reason   VARCHAR(500) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  KEY idx_user_id (user_id),
+  KEY idx_email (email),
+  KEY idx_status (status, created_at),
+  KEY idx_ip (request_ip, created_at)
+) ENGINE=InnoDB;
+
 -- Each ticket belongs to the account that raised it (added only if missing; see update-ticket-owner.sql)
 SET @has_fk = (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
                WHERE CONSTRAINT_SCHEMA = 'helpdesk' AND CONSTRAINT_NAME = 'fk_ticket_user');

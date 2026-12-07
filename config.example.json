@@ -69,5 +69,14 @@
     "created",
     "status"
   ],
-  "emailEmployeeOnStatusChange": true
+  "emailEmployeeOnStatusChange": true,
+  "signup": {
+    "enabled": true,
+    "requireApproval": true,
+    "verifyEmail": true,
+    "allowedEmailDomains": [
+      "ipec.org.in"
+    ],
+    "departments": []
+  }
 }
