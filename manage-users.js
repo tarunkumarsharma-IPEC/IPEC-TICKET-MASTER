@@ -27,6 +27,7 @@ const auth = require('./auth');
       await auth.addUser({
         userId: (e.HD_USER_ID || '').trim(), name: (e.HD_NAME || '').trim(), email: (e.HD_EMAIL || '').trim(),
         department: (e.HD_DEPT || '').trim(), role: (e.HD_ROLE || 'user').trim(), password: e.HD_TEMP_PASSWORD || '',
+        tempDays: Number(config.tempPasswordDays) > 0 ? Number(config.tempPasswordDays) : 7,
       });
       console.log(`Account ${e.HD_USER_ID} created. At first sign-in they must set their own password.`);
     } else if ((cmd === 'disable' || cmd === 'enable') && arg) {

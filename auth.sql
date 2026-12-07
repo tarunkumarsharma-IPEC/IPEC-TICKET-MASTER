@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   role           ENUM('user','admin') NOT NULL DEFAULT 'user',
   password_hash  VARCHAR(255) NOT NULL,
   must_change    TINYINT(1)   NOT NULL DEFAULT 1,    -- 1 = must set a new password at next login
+  temp_expires_at DATETIME(3) NULL,                  -- when the temporary password stops working (see user-admin.sql)
   is_active      TINYINT(1)   NOT NULL DEFAULT 1,
   failed_logins  INT UNSIGNED NOT NULL DEFAULT 0,
   locked_until   DATETIME(3)  NULL,                  -- set after 5 wrong passwords in a row
@@ -43,6 +44,19 @@ CREATE TABLE IF NOT EXISTS password_resets (
   PRIMARY KEY (token_hash),
   KEY idx_user (user_ref, created_at),
   CONSTRAINT fk_reset_user FOREIGN KEY (user_ref) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Change log of the Manage Users screen (same as in user-admin.sql)
+CREATE TABLE IF NOT EXISTS user_audit (
+  id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  at              DATETIME(3)  NOT NULL,
+  actor_user_id   VARCHAR(50)  NOT NULL,
+  action          VARCHAR(30)  NOT NULL,
+  target_user_id  VARCHAR(50)  NOT NULL,
+  details         VARCHAR(1000) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  KEY idx_at (at),
+  KEY idx_target (target_user_id)
 ) ENGINE=InnoDB;
 
 -- Each ticket belongs to the account that raised it (added only if missing; see update-ticket-owner.sql)

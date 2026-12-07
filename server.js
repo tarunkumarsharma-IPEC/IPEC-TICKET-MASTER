@@ -19,7 +19,10 @@ const OUTBOX = path.join(DATA_DIR, 'outbox.log');
 const INDEX = path.join(__dirname, 'public', 'index.html');
 const LOGIN = path.join(__dirname, 'public', 'login.html');
 const BANNER = path.join(__dirname, 'public', 'ipec-banner.png');
+const ADMIN_USERS = path.join(__dirname, 'public', 'admin-users.html');
 const auth = require('./auth');
+const usersAdmin = require('./users-admin');
+const TEMP_DAYS = Number(config.tempPasswordDays) > 0 ? Number(config.tempPasswordDays) : 7; // how long a temporary password works
 const STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
 const BLOCKS = Array.isArray(config.blocks) && config.blocks.length ? config.blocks.map(String) : ['A', 'B', 'C', 'D'];
@@ -58,24 +61,27 @@ function ticketTable(t) {
   }</table><p style="font-family:Arial,sans-serif;font-size:13px">Open the helpdesk: <a href="${esc(config.appUrl)}">${esc(config.appUrl)}</a></p>`;
 }
 
+// Returns true only when the email really went out (false in test mode or on failure)
 async function send({ to, cc = [], subject, html }) {
   to = [...new Set(to.filter(Boolean))];
   cc = [...new Set(cc.filter((a) => a && !to.includes(a)))];
-  if (!to.length) return;
+  if (!to.length) return false;
   const stamp = new Date().toISOString();
   if (!emailReady) {
     // Test mode: write the full email to data/outbox.log instead of sending it
     fs.appendFileSync(OUTBOX, `[${stamp}] TEST MODE (not sent)\nTo: ${to.join(', ')}\nCc: ${cc.join(', ') || '-'}\nSubject: ${subject}\n\n${html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n${'-'.repeat(70)}\n`);
     console.log(`[email test mode] To: ${to.join(', ')} | Cc: ${cc.join(', ') || '-'} | ${subject}`);
-    return;
+    return false;
   }
   try {
     await sendMail(config.smtp, { to, cc, subject, html });
     fs.appendFileSync(OUTBOX, `[${stamp}] SENT | To: ${to.join(', ')} | Cc: ${cc.join(', ') || '-'} | ${subject}\n`);
+    return true;
   } catch (err) {
     // The ticket is already saved; a mail failure is logged, never lost silently
     console.error('Email failed:', err.message);
     fs.appendFileSync(OUTBOX, `[${stamp}] FAILED | ${subject} | ${err.message}\n`);
+    return false;
   }
 }
 
@@ -84,10 +90,10 @@ function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
-function readBody(req) {
+function readBody(req, max = 50000) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', (c) => { data += c; if (data.length > 50000) { reject(new Error('Request too large.')); req.destroy(); } });
+    req.on('data', (c) => { data += c; if (data.length > max) { reject(new Error('Request too large.')); req.destroy(); } });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Error('Invalid request.')); } });
     req.on('error', reject);
   });
@@ -234,8 +240,34 @@ const server = http.createServer(async (req, res) => {
       const r = await updateTicket(m[1], b, req.user); // someone else's ticket answers "not found"
       return r.error ? json(res, r.code, { error: r.error }) : json(res, 200, r.ticket);
     }
+
+    // ---------- Manage Users (admin only) ----------
+    if (p === '/admin/users' || p.startsWith('/api/admin/')) {
+      if (user.role !== 'admin') {
+        return p.startsWith('/api/') ? json(res, 403, { error: 'Only an admin can manage users.' }) : redirect('/');
+      }
+      if (req.method === 'GET' && p === '/admin/users') return page(ADMIN_USERS);
+      const opts = { send, appUrl: config.appUrl, tempDays: TEMP_DAYS };
+      if (req.method === 'GET' && p === '/api/admin/users') return json(res, 200, { users: await usersAdmin.listUsers(), tempDays: TEMP_DAYS, emailReady });
+      if (req.method === 'GET' && p === '/api/admin/audit') return json(res, 200, await usersAdmin.listAudit());
+      if (req.method === 'POST' && p === '/api/admin/users') return json(res, 201, await usersAdmin.createUser(user, await readBody(req), opts));
+      if (req.method === 'POST' && p === '/api/admin/users/import') {
+        const b = await readBody(req, 400000); // up to 500 rows
+        return json(res, 200, { results: await usersAdmin.importUsers(user, b.rows, opts) });
+      }
+      const um = p.match(/^\/api\/admin\/users\/(\d+)(?:\/(reset-password|disable|enable|unlock))?$/);
+      if (um) {
+        const [, id, act] = um;
+        if (req.method === 'PATCH' && !act) return json(res, 200, await usersAdmin.updateUser(user, id, await readBody(req), opts));
+        if (req.method === 'DELETE' && !act) return json(res, 200, await usersAdmin.deleteUser(user, id));
+        if (req.method === 'POST' && act === 'reset-password') return json(res, 200, await usersAdmin.resetPassword(user, id, opts));
+        if (req.method === 'POST' && (act === 'disable' || act === 'enable')) return json(res, 200, await usersAdmin.setActive(user, id, act === 'enable'));
+        if (req.method === 'POST' && act === 'unlock') return json(res, 200, await usersAdmin.unlock(user, id));
+      }
+    }
     json(res, 404, { error: 'Not found.' });
   } catch (err) {
+    if (err instanceof usersAdmin.UserError) return json(res, err.code, { error: err.message });
     if (err.sqlState || /^(ER_|ECONNREFUSED|PROTOCOL_)/.test(err.code || '')) {
       // Database problem: log the detail, show the user a plain message
       console.error('Database error:', err.code, err.message);

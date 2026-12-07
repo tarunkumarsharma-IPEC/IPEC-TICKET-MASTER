@@ -1,0 +1,73 @@
+{
+  "port": 3000,
+  "appUrl": "http://localhost:3000",
+  "companyName": "Inderprastha Engineering College",
+  "blocks": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "database": {
+    "host": "127.0.0.1",
+    "port": 3306,
+    "user": "helpdesk",
+    "password": "PUT-THE-HELPDESK-DATABASE-PASSWORD-HERE",
+    "database": "helpdesk"
+  },
+  "smtp": {
+    "enabled": false,
+    "host": "smtp.gmail.com",
+    "port": 465,
+    "secure": true,
+    "user": "helpdesk-sender@example.com",
+    "pass": "PASTE-THE-GMAIL-APP-PASSWORD-HERE",
+    "from": "IPEC HelpDesk <helpdesk-sender@example.com>"
+  },
+  "departments": {
+    "Network": {
+      "label": "Network / IT",
+      "emails": [
+        "network-dept@example.com"
+      ]
+    },
+    "Electrical": {
+      "label": "Electrical",
+      "emails": [
+        "electrical-dept@example.com"
+      ]
+    },
+    "Carpenter": {
+      "label": "Carpentry",
+      "emails": [
+        "carpenter-dept@example.com"
+      ]
+    },
+    "Plumbing": {
+      "label": "Plumbing",
+      "emails": [
+        "plumbing-dept@example.com"
+      ]
+    },
+    "Housekeeping": {
+      "label": "Housekeeping",
+      "emails": [
+        "housekeeping-dept@example.com"
+      ]
+    },
+    "Other": {
+      "label": "Other / Admin",
+      "emails": [
+        "other-dept@example.com"
+      ]
+    }
+  },
+  "management": [
+    "management@example.com"
+  ],
+  "notifyManagementOn": [
+    "created",
+    "status"
+  ],
+  "emailEmployeeOnStatusChange": true
+}

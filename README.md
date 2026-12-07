@@ -21,6 +21,11 @@ A single-screen web app where any employee can raise a ticket for a Network, Ele
 - **MySQL 8** (installed here as MySQL Server 8.4, Windows service `MySQL84`, listening only on 127.0.0.1:3306).
 - The **mysql2** package (`npm install` in this folder installs it from package.json).
 
+### Settings file (once)
+
+`config.json` holds the real passwords (database and Gmail App Password), so it is **not** in the Git repository (see `.gitignore`).
+On a new PC, copy `config.example.json` to `config.json` and fill in the passwords and email addresses there. Never commit `config.json` or the `data/` folder.
+
 ### Setting up the database (once)
 
 1. Create the database and tables: `mysql -u root -p < schema.sql`
@@ -29,7 +34,7 @@ A single-screen web app where any employee can raise a ticket for a Network, Ele
 
 ## Signing in
 
-Everyone signs in at **/login** with a **User ID** (Employee ID) and **password**. The login page shows the IPEC logo and "Inderprastha Engineering College HelpDesk Ticketing System".
+Everyone signs in at **/login** with a **User ID** (Employee ID) and **password**. The login page shows the IPEC logo banner and the heading "HelpDesk Ticketing System".
 
 | Screen | Address | What it does |
 |---|---|---|
@@ -38,7 +43,7 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 | Reset password | `/reset-password?token=…` | Opened from that email; sets a new password |
 | Change password | `/change-password` | Signed in: current + new password. From the login page: User ID + current + new password |
 
-- **New accounts** get a temporary password and must set their own at first sign-in.
+- **New accounts** get a temporary password and must set their own at first sign-in. A temporary password works for **7 days** (`tempPasswordDays` in config.json); after that the admin resets it.
 - **Password rules:** at least 8 characters, at least one letter and one number, must not contain the User ID.
 - **5 wrong passwords** in a row lock the account for 15 minutes (or use Forgot password).
 - A sign-in lasts **8 hours**; Logout ends it at once. Changing or resetting a password signs the account out everywhere else.
@@ -46,13 +51,28 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 - **Who sees which tickets:** every ticket is linked to the account that raised it (`tickets.created_by` → `users.id`). A **user** sees and updates only their own tickets; another person's ticket answers "Ticket not found". An **admin** sees and updates all tickets.
 - Passwords are stored only as salted scrypt hashes; session and reset tokens only as SHA-256 hashes.
 
-### Managing accounts
+### Managing accounts: the Manage Users screen
 
-- **Add accounts:** run `Add-Helpdesk-User.ps1` (asks for User ID, name, email, department, role user/admin and a temporary password, typed hidden).
-- **List accounts:** `node manage-users.js list`
-- **Disable / enable:** `node manage-users.js disable <UserID>` / `enable <UserID>` (disabling signs them out immediately).
+Admins see a **Manage users** link in the header (address `/admin/users`). Normal users cannot open it.
 
-The login tables (`users`, `sessions`, `password_resets`) are created by `auth.sql`: `powershell -ExecutionPolicy Bypass -File Run-DB-Update.ps1 auth.sql` (asks for the MySQL root password).
+| Action | What happens |
+|---|---|
+| **+ Add user** | User ID, full name, email, department, role (user / admin). The system creates a temporary password such as `Ipec-7kQ4-29xm`. If the user has an email address it is emailed to them; otherwise it is shown **once** on screen, with **Print password slips** |
+| **Import from Excel / CSV** | In Excel, *File → Save As → CSV*. Columns: `UserID, Name, Email, Department, Role` (a sample file can be downloaded on the screen). Up to 500 users at a time; each row is reported as added or not added, with the reason |
+| **Edit** | Change User ID, name, email, department or role. A new User ID or role signs the person out; they sign in again with the new User ID and the same password, and are emailed about a new User ID or email address. Tickets stay with the account |
+| **Reset password** | New temporary password (emailed, or shown once); the old password stops working and the person is signed out |
+| **Disable / Enable** | Disabled accounts cannot sign in and are signed out at once; tickets and history are kept |
+| **Unlock** | Ends the 15-minute lock after 5 wrong passwords |
+| **Delete** | Only for an account that has **never raised a ticket**, after a "cannot be undone" confirmation. Otherwise the screen offers **Disable instead** |
+| **Change log** | Every add, import, edit, reset, disable, enable, unlock and delete, with who did it and when (table `user_audit`) |
+
+Safety rules: an admin cannot disable, delete or reset their own account, or remove their own admin role; and there must always be at least one active admin.
+
+From the command line (on the server PC) the older tools still work: `Add-Helpdesk-User.ps1`, `node manage-users.js list`, `node manage-users.js disable <UserID>` / `enable <UserID>`.
+
+The login tables (`users`, `sessions`, `password_resets`, `user_audit`) are created by `auth.sql`; on an existing install, `user-admin.sql` adds the temporary-password expiry and the change log. Run either with `powershell -ExecutionPolicy Bypass -File Run-DB-Update.ps1 <file>.sql` (asks for the MySQL root password).
+
+**Forgot the MySQL root password?** It cannot be recovered, only reset: run `Reset-MySQL-Root.ps1` (asks for administrator rights and the new password, typed hidden). No data is changed; MySQL restarts once.
 
 ## Running it
 
@@ -79,6 +99,7 @@ Edit **config.json**:
 | `management` | Higher management email addresses, copied on every ticket |
 | `notifyManagementOn` | `"created"` copies management on new tickets; `"status"` also copies them on status changes. Remove `"status"` if that's too many emails |
 | `emailEmployeeOnStatusChange` | `true` emails the employee when their ticket's status changes |
+| `tempPasswordDays` | Optional: how many days a temporary password works (default 7) |
 
 ## Switching on real email
 
@@ -98,7 +119,8 @@ All tickets are stored in the MySQL database `helpdesk`:
 |---|---|
 | `tickets` | One row per ticket: number (TKT-0001…), raiser's details, block, room number, location ("Block C, Room 204"), problem type, priority, description, status, created and updated times |
 | `ticket_history` | Every status change: ticket, time, new status, who changed it, remark (linked to `tickets` by a foreign key) |
-| `users`, `sessions`, `password_resets` | Accounts, sign-ins and reset links (see auth.sql) |
+| `users`, `sessions`, `password_resets` | Accounts (including when a temporary password expires), sign-ins and reset links (see auth.sql) |
+| `user_audit` | Change log of the Manage Users screen: time, admin, action, User ID, details |
 
 **Relation between users and tickets:** `tickets.created_by` is a foreign key to `users.id` (`fk_ticket_user`, one user → many tickets). If an account is deleted, its tickets are kept and `created_by` becomes empty (ON DELETE SET NULL); only an admin then sees them. Tickets raised before sign-in existed were linked by matching their Employee ID to a User ID; those with no matching account are visible to admins only.
 
@@ -116,15 +138,21 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | `public/login.html` | Login, Forgot password, Reset password and Change password screens |
 | `public/ipec-banner.png` | IPEC logo banner used on both pages |
 | `auth.sql` | Creates the `users`, `sessions` and `password_resets` tables |
-| `manage-users.js`, `Add-Helpdesk-User.ps1` | Add, list, disable and enable accounts |
+| `public/admin-users.html` | The Manage Users screen (admins only) |
+| `users-admin.js` | Manage Users logic: add, import, edit, reset, disable/enable, unlock, delete, change log |
+| `user-admin.sql` | Adds temporary-password expiry and the `user_audit` table (already applied here) |
+| `Reset-MySQL-Root.ps1` | Resets a forgotten MySQL root password |
+| `manage-users.js`, `Add-Helpdesk-User.ps1` | Command-line: add, list, disable and enable accounts |
 | `Run-DB-Update.ps1` | Applies a database update file as MySQL root |
 | `update-ticket-owner.sql` | Adds `tickets.created_by` and the link to `users` (already applied here) |
 | `schema.sql` | Creates the `helpdesk` database and its two tables |
 | `migrate-json-to-mysql.js` | One-time move of old JSON tickets into MySQL |
 | `Set-DB-Passwords.ps1` | Sets the MySQL passwords and the app's database user |
 | `public/index.html` | The single screen employees use |
-| `config.json` | Database connection, departments, email addresses and mail server settings |
-| `data/` | The email log (`outbox.log`); the old `tickets.json.migrated` archive |
+| `config.json` | Database connection, departments, email addresses and mail server settings. **Contains passwords: not in Git** |
+| `config.example.json` | The same settings without passwords or real addresses; copy it to `config.json` |
+| `.gitignore` | Keeps `config.json`, `data/` and `node_modules/` out of Git |
+| `data/` | The email log (`outbox.log`), archives and backups. **Contains staff details: not in Git** |
 
 ## Notes for production use
 
@@ -132,7 +160,6 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 - The site runs on plain HTTP inside the campus network. Before it is reachable from outside the campus, put it behind HTTPS.
 - Storage is MySQL, so many people can raise and update tickets at the same time; each change runs in a transaction.
 # HelpDesk-Ticketing-System
-#   I P E C - T I C K E T - M A S T E R  
- #   I P E C - T I C K E T - M A S T E R  
- #   I P E C - T I C K E T - M A S T E R  
- 
+# IPEC-TICKET-MASTER
+# IPEC-TICKET-MASTER
+# IPEC-TICKET-MASTER

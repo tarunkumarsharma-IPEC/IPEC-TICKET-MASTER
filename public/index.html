@@ -121,6 +121,7 @@
   <div class="stats" id="stats"></div>
   <div class="who" id="who" hidden>
     <span class="who-name" id="who-name"></span>
+    <a href="/admin/users" id="manage-users" hidden>Manage users</a>
     <a href="/change-password">Change password</a>
     <button type="button" id="logout">Logout</button>
   </div>
@@ -197,6 +198,7 @@ async function init() {
   $('#who-name').textContent = `${ME.name} (${ME.userId})`; $('#who').hidden = false;
   // Admins see every ticket; everyone else sees only the tickets they raised
   $('#listh').textContent = ME.role === 'admin' ? 'All tickets' : 'My tickets';
+  $('#manage-users').hidden = ME.role !== 'admin'; // the Manage Users screen is for admins only
   META = await api('/api/meta');
   $('#co').textContent = META.companyName;
   document.title = META.companyName + ' - Helpdesk Tickets';

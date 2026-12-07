@@ -40,6 +40,21 @@ function passwordProblem(pw, userId) {
   return null;
 }
 
+// A random temporary password such as "Ipec-7kQ4-29xm": easy to read out or type (no 0/O, 1/l/I),
+// always has letters and a number, so it passes the password rules
+const TEMP_CHARS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function generateTempPassword(userId) {
+  for (;;) {
+    const part = () => Array.from(crypto.randomBytes(4), (b) => TEMP_CHARS[b % TEMP_CHARS.length]).join('');
+    const pw = `Ipec-${part()}-${part()}`;
+    if (/\d/.test(pw) && !passwordProblem(pw, userId)) return pw;
+  }
+}
+
+// A temporary password that is past its expiry date no longer works
+const TEMP_EXPIRED = 'Your temporary password has expired. Please ask the HelpDesk admin to reset it.';
+const tempExpired = (u) => !!(u.must_change && u.temp_expires_at && u.temp_expires_at < now());
+
 // ---------- Cookies ----------
 function readCookie(req) {
   const m = String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]{20,})`));
@@ -91,6 +106,7 @@ async function login(userId, password) {
     if (lock) return { error: `Too many wrong passwords. Your account is locked for ${LOCK_MINUTES} minutes, or reset your password with "Forgot password".` };
     return fail;
   }
+  if (tempExpired(u)) return { error: TEMP_EXPIRED };
   await pool().query('UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = ? WHERE id = ?', [now(), u.id]);
   await pool().query('DELETE FROM sessions WHERE expires_at < ?', [now()]); // tidy old sessions
   return { token: await createSession(u.id), user: publicUser(u) };
@@ -110,12 +126,13 @@ async function changePassword(sessionUser, b) {
     return { error: sessionUser ? 'Your current password is not correct.' : 'Incorrect User ID or current password.' };
   }
   if (u.locked_until && u.locked_until > now()) return { error: 'Your account is locked for a few minutes. Please try again later.' };
+  if (tempExpired(u)) return { error: TEMP_EXPIRED };
   const pw = String(b.newPassword || '');
   if (pw !== String(b.confirmPassword || '')) return { error: 'The new password and its confirmation do not match.' };
   const problem = passwordProblem(pw, u.user_id);
   if (problem) return { error: problem };
   if (verifyPassword(pw, u.password_hash)) return { error: 'The new password must be different from the current one.' };
-  await pool().query('UPDATE users SET password_hash = ?, must_change = 0, failed_logins = 0, locked_until = NULL, updated_at = ? WHERE id = ?',
+  await pool().query('UPDATE users SET password_hash = ?, must_change = 0, temp_expires_at = NULL, failed_logins = 0, locked_until = NULL, updated_at = ? WHERE id = ?',
     [hashPassword(pw), now(), u.id]);
   await pool().query('DELETE FROM sessions WHERE user_ref = ?', [u.id]); // log out everywhere
   return { token: await createSession(u.id), user: publicUser({ ...u, must_change: 0 }) };
@@ -155,22 +172,33 @@ async function resetPassword(b) {
   if (pw !== String(b.confirmPassword || '')) return { error: 'The new password and its confirmation do not match.' };
   const problem = passwordProblem(pw, u.user_id);
   if (problem) return { error: problem };
-  await pool().query('UPDATE users SET password_hash = ?, must_change = 0, failed_logins = 0, locked_until = NULL, updated_at = ? WHERE id = ?',
+  await pool().query('UPDATE users SET password_hash = ?, must_change = 0, temp_expires_at = NULL, failed_logins = 0, locked_until = NULL, updated_at = ? WHERE id = ?',
     [hashPassword(pw), now(), u.id]);
   await pool().query('UPDATE password_resets SET used_at = ? WHERE user_ref = ? AND used_at IS NULL', [now(), u.id]);
   await pool().query('DELETE FROM sessions WHERE user_ref = ?', [u.id]);
   return { ok: true };
 }
 
-// ---------- Accounts (used by manage-users.js) ----------
-async function addUser({ userId, name, email = '', department = '', role = 'user', password }) {
+// ---------- Accounts (used by the Manage Users screen and manage-users.js) ----------
+// The temporary password works for tempDays days (config.json "tempPasswordDays", default 7)
+async function addUser({ userId, name, email = '', department = '', role = 'user', password, tempDays = 7 }) {
   const problem = passwordProblem(password, userId);
   if (problem) throw new Error(problem.replace('The new password', 'The password'));
   const t = now();
+  const [res] = await pool().query(
+    `INSERT INTO users (user_id, full_name, email, department, role, password_hash, must_change, temp_expires_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    [userId, name, email, department, role === 'admin' ? 'admin' : 'user', hashPassword(password), addMinutes(t, tempDays * 1440), t, t]);
+  return res.insertId;
+}
+
+// Give an account a new temporary password: it must be changed at next sign-in, and all its sessions end
+async function setTempPassword(userRef, password, tempDays = 7) {
+  const t = now();
   await pool().query(
-    `INSERT INTO users (user_id, full_name, email, department, role, password_hash, must_change, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    [userId, name, email, department, role === 'admin' ? 'admin' : 'user', hashPassword(password), t, t]);
+    `UPDATE users SET password_hash = ?, must_change = 1, temp_expires_at = ?, failed_logins = 0, locked_until = NULL, updated_at = ?
+     WHERE id = ?`, [hashPassword(password), addMinutes(t, tempDays * 1440), t, userRef]);
+  await pool().query('DELETE FROM sessions WHERE user_ref = ?', [userRef]);
 }
 
 function escapeHtml(s) {
@@ -179,5 +207,6 @@ function escapeHtml(s) {
 
 module.exports = {
   COOKIE, sessionCookie, clearCookie, currentUser, publicUser, login, logout,
-  changePassword, requestReset, resetPassword, addUser, hashPassword, verifyPassword, passwordProblem,
+  changePassword, requestReset, resetPassword, addUser, setTempPassword, generateTempPassword,
+  hashPassword, verifyPassword, passwordProblem, escapeHtml,
 };

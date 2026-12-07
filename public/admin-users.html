@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manage Users - IPEC HelpDesk Ticketing System</title>
+<style>
+  :root{ --bg:#f3f4f1; --panel:#fff; --ink:#1d2321; --muted:#66706b; --line:#dfe3df; --blue:#01458e; --blue-dark:#003670;
+         --ok:#15803d; --ok-bg:#e5f4ea; --warn:#b45309; --warn-bg:#fdf1e3; --err:#b91c1c; --err-bg:#fde8e8; --grey-bg:#eeedeb; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:0 20px 0 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  header img{height:64px;width:auto;max-width:100%;display:block}
+  .who{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12.5px;white-space:nowrap}
+  .who b{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+  a{color:var(--blue);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+  button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px}
+  button:hover{border-color:var(--blue);color:var(--blue)}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600} button.primary:hover{background:var(--blue-dark);color:#fff}
+  button.danger{background:var(--err);border-color:var(--err);color:#fff;font-weight:600} button.danger:hover{background:#991b1b;color:#fff}
+  button:disabled{opacity:.55;cursor:wait}
+  main{max-width:1400px;margin:0 auto;padding:16px 20px 30px}
+  .titlebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:19px;margin:0;color:var(--blue)}
+  .titlebar .count{color:var(--muted);font-size:13px}
+  .titlebar .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .note{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  input,select{font:inherit;padding:7px 10px;border:1px solid #c9cfc9;border-radius:7px;background:#fff;color:var(--ink)}
+  .toolbar input{flex:1;min-width:220px;max-width:420px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbf9;position:sticky;top:0;white-space:nowrap}
+  tbody tr:hover{background:#fafcff}
+  tr.off td{color:var(--muted)}
+  td.uid{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td small{color:var(--muted);display:block;font-size:12px}
+  .b{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:600;white-space:nowrap;margin:1px 2px 1px 0}
+  .b-ok{background:var(--ok-bg);color:var(--ok)} .b-warn{background:var(--warn-bg);color:var(--warn)}
+  .b-err{background:var(--err-bg);color:var(--err)} .b-grey{background:var(--grey-bg);color:#57534e}
+  .b-admin{background:#e6edfd;color:#1d4ed8}
+  td.actions{white-space:nowrap;text-align:right}
+  td.actions button{padding:3px 9px;font-size:12.5px;margin-left:4px}
+  td.actions button.del{color:var(--err)} td.actions button.del:hover{border-color:var(--err)}
+  .empty{color:var(--muted);text-align:center;padding:40px 10px}
+  dialog{border:0;border-radius:12px;padding:0;width:min(560px,94vw);box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  dialog.wide{width:min(900px,96vw)}
+  dialog::backdrop{background:rgba(20,28,40,.45)}
+  .dh{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+  .dh h2{font-size:16px;margin:0;color:var(--blue)}
+  .dh .x{margin-left:auto;border:0;font-size:20px;line-height:1;padding:2px 8px;color:var(--muted)}
+  .db{padding:14px 20px;max-height:70vh;overflow:auto}
+  .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+  .grid .full{grid-column:1/-1}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 3px;font-weight:600}
+  .grid input,.grid select{width:100%}
+  .req{color:var(--err)}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  .msg{display:none;margin-top:10px;padding:8px 12px;border-radius:8px;font-size:13px}
+  .msg.err{display:block;background:var(--err-bg);color:var(--err)} .msg.ok{display:block;background:var(--ok-bg);color:var(--ok)}
+  .pw{font-family:Consolas,"Courier New",monospace;font-size:15px;font-weight:700;letter-spacing:.5px;background:#f4f6f8;border:1px dashed #b8c2cc;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .rtable td,.rtable th{padding:6px 8px;font-size:13px}
+  .warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+  #print{display:none}
+  @media print{
+    body>*:not(#print){display:none !important}
+    #print{display:block}
+    .slip{border:1px dashed #888;padding:14px 18px;margin:0 0 14px;page-break-inside:avoid;font-family:Arial,sans-serif;font-size:14px}
+    .slip h3{margin:0 0 8px;font-size:15px}
+    .slip .pw{font-size:17px}
+  }
+  @media (max-width:700px){ .grid{grid-template-columns:1fr} header{padding:0 12px 8px 0} .who{margin-left:12px} th:nth-child(4),td:nth-child(4),th:nth-child(7),td:nth-child(7){display:none} }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" style="line-height:0"><img src="/ipec-banner.png" alt="Inderprastha Engineering College, Ghaziabad" width="670" height="67"></a>
+  <div class="who">
+    <a href="/">&larr; Back to tickets</a>
+    <b id="me"></b>
+    <a href="/change-password">Change password</a>
+    <button type="button" id="logout">Logout</button>
+  </div>
+</header>
+
+<main>
+  <div class="titlebar">
+    <h1>Manage Users</h1>
+    <span class="count" id="count"></span>
+    <div class="acts">
+      <button type="button" class="primary" id="btn-add">+ Add user</button>
+      <button type="button" id="btn-import">Import from Excel / CSV</button>
+      <button type="button" id="btn-log">Change log</button>
+    </div>
+  </div>
+  <div class="note" id="mailnote" hidden>Email sending is switched off, so temporary passwords will be shown on screen for you to hand over.</div>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Search User ID, name, email, department" aria-label="Search users">
+    <select id="fstatus" aria-label="Show">
+      <option value="active">Active accounts</option>
+      <option value="disabled">Disabled accounts</option>
+      <option value="all">All accounts</option>
+    </select>
+    <select id="frole" aria-label="Role">
+      <option value="">All roles</option><option value="admin">Admins</option><option value="user">Users</option>
+    </select>
+  </div>
+  <div class="panel">
+    <table>
+      <thead><tr><th>User ID</th><th>Name</th><th>Department</th><th>Email</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Tickets</th><th style="text-align:right">Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+
+<!-- Add / edit one user -->
+<dialog id="dlg-user" aria-labelledby="u-title">
+  <form id="f-user" novalidate>
+    <div class="dh"><h2 id="u-title">Add user</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+    <div class="db">
+      <div class="grid">
+        <div><label for="u-userId">User ID (Employee ID) <span class="req">*</span></label><input id="u-userId" name="userId" maxlength="50" autocomplete="off" required></div>
+        <div><label for="u-role">Role</label><select id="u-role" name="role"><option value="user">User</option><option value="admin">Admin</option></select></div>
+        <div class="full"><label for="u-name">Full name <span class="req">*</span></label><input id="u-name" name="name" maxlength="200" required></div>
+        <div><label for="u-email">Email</label><input id="u-email" name="email" type="email" maxlength="200" placeholder="name@ipec.org.in"></div>
+        <div><label for="u-department">Department</label><input id="u-department" name="department" maxlength="200" placeholder="e.g. CSE"></div>
+      </div>
+      <p class="hint" id="u-hint"></p>
+      <div class="msg" id="u-msg" role="alert"></div>
+    </div>
+    <div class="df"><button type="button" data-close>Cancel</button><button type="submit" class="primary" id="u-save">Create user</button></div>
+  </form>
+</dialog>
+
+<!-- Import many users -->
+<dialog id="dlg-import" aria-labelledby="i-title">
+  <div class="dh"><h2 id="i-title">Import users from Excel / CSV</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="db">
+    <p class="hint" style="margin-top:0">The file needs a heading row with these columns: <b>UserID, Name, Email, Department, Role</b>.
+      UserID and Name are required; Role is <i>user</i> or <i>admin</i> (blank = user).</p>
+    <p class="hint">From Excel: <b>File &rarr; Save As &rarr; CSV (Comma delimited)</b>, then choose that file here.
+      <a href="#" id="tpl">Download a sample file</a></p>
+    <label for="i-file">CSV file</label>
+    <input id="i-file" type="file" accept=".csv,text/csv">
+    <div id="i-preview" class="hint"></div>
+    <div class="msg" id="i-msg" role="alert"></div>
+  </div>
+  <div class="df"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="i-go" disabled>Create accounts</button></div>
+</dialog>
+
+<!-- Results: temporary passwords shown once -->
+<dialog id="dlg-result" class="wide" aria-labelledby="r-title">
+  <div class="dh"><h2 id="r-title">Done</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="db" id="r-body"></div>
+  <div class="df"><button type="button" id="r-print" hidden>Print password slips</button><button type="button" class="primary" data-close>Close</button></div>
+</dialog>
+
+<!-- Confirmations -->
+<dialog id="dlg-confirm" aria-labelledby="c-title">
+  <div class="dh"><h2 id="c-title">Are you sure?</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="db"><p id="c-text" style="margin:0"></p><div class="msg" id="c-msg" role="alert"></div></div>
+  <div class="df"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="c-ok">OK</button></div>
+</dialog>
+
+<!-- Change log -->
+<dialog id="dlg-log" class="wide" aria-labelledby="l-title">
+  <div class="dh"><h2 id="l-title">Change log</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="db" id="l-body"></div>
+  <div class="df"><button type="button" class="primary" data-close>Close</button></div>
+</dialog>
+
+<div id="print"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = (iso) => iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const day = (iso) => iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+let ME = null, USERS = [], TEMP_DAYS = 7, EMAIL_READY = true;
+
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, headers: body !== undefined || method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
+    body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+  let data = null; try { data = await r.json(); } catch {}
+  if (r.status === 401) { location.href = '/login?next=/admin/users'; throw new Error('Please sign in again.'); }
+  if (r.status === 403 && /change your password/i.test(data?.error || '')) { location.href = '/change-password'; throw new Error(data.error); }
+  if (!r.ok) throw new Error(data?.error || 'Something went wrong. Please try again.');
+  return data;
+}
+
+function showMsg(el, text, kind = 'err') { el.textContent = text; el.className = 'msg ' + kind; }
+function clearMsg(el) { el.textContent = ''; el.className = 'msg'; }
+document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) d.close();
+}));
+
+// ---------- List ----------
+async function load() {
+  const r = await api('/api/admin/users');
+  USERS = r.users; TEMP_DAYS = r.tempDays; EMAIL_READY = r.emailReady;
+  $('#mailnote').hidden = EMAIL_READY;
+  render();
+}
+
+function statusBadges(u) {
+  const b = [];
+  if (!u.active) b.push('<span class="b b-grey">Disabled</span>');
+  else if (u.tempExpired) b.push('<span class="b b-err">Temporary password expired</span>');
+  else if (u.mustChange) b.push(`<span class="b b-warn" title="Temporary password works until ${esc(when(u.tempExpiresAt))}">Must set password${u.tempExpiresAt ? ' · until ' + esc(day(u.tempExpiresAt)) : ''}</span>`);
+  else b.push('<span class="b b-ok">Active</span>');
+  if (u.locked) b.push('<span class="b b-err">Locked</span>');
+  return b.join('');
+}
+
+function render() {
+  const q = $('#q').value.trim().toLowerCase(), st = $('#fstatus').value, role = $('#frole').value;
+  const list = USERS.filter((u) => (st === 'all' || (st === 'active') === u.active) && (!role || u.role === role) &&
+    (!q || [u.userId, u.name, u.email, u.department].some((v) => String(v || '').toLowerCase().includes(q))));
+  const active = USERS.filter((u) => u.active).length;
+  $('#count').textContent = `${active} active · ${USERS.length - active} disabled`;
+  $('#rows').innerHTML = list.length ? list.map((u) => {
+    const self = u.userId === ME.userId;
+    const btn = (act, label, cls = '') => `<button type="button" class="${cls}" data-act="${act}" data-id="${u.id}">${label}</button>`;
+    return `<tr class="${u.active ? '' : 'off'}">
+      <td class="uid">${esc(u.userId)}${self ? '<small>(you)</small>' : ''}</td>
+      <td>${esc(u.name)}</td>
+      <td>${esc(u.department)}</td>
+      <td>${esc(u.email) || '<small>no email</small>'}</td>
+      <td>${u.role === 'admin' ? '<span class="b b-admin">Admin</span>' : 'User'}</td>
+      <td>${statusBadges(u)}</td>
+      <td>${u.lastLoginAt ? esc(when(u.lastLoginAt)) : '<small>never</small>'}</td>
+      <td style="text-align:center">${u.tickets}</td>
+      <td class="actions">${btn('edit', 'Edit')}${self ? '' :
+        (u.active ? btn('reset', 'Reset password') : '') +
+        (u.locked ? btn('unlock', 'Unlock') : '') +
+        (u.active ? btn('disable', 'Disable') : btn('enable', 'Enable')) +
+        btn('delete', 'Delete', 'del')}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="9" class="empty">${USERS.length ? 'No accounts match this view.' : 'No accounts yet.'}</td></tr>`;
+}
+['#q', '#fstatus', '#frole'].forEach((s) => $(s).addEventListener('input', render));
+
+// ---------- Add / edit ----------
+let EDITING = null;
+function openUser(u) {
+  EDITING = u || null;
+  const f = $('#f-user'); f.reset(); clearMsg($('#u-msg'));
+  $('#u-title').textContent = u ? `Edit user ${u.userId}` : 'Add user';
+  $('#u-save').textContent = u ? 'Save changes' : 'Create user';
+  if (u) for (const k of ['userId', 'name', 'email', 'department', 'role']) f.elements[k].value = u[k] || '';
+  const self = u && u.userId === ME.userId;
+  f.elements.role.disabled = !!self;
+  $('#u-hint').textContent = u
+    ? (self ? 'This is your own account: you cannot change your own role. Changing your User ID signs you out.'
+            : 'Changing the User ID or role signs this person out; they sign in again with the new User ID and the same password. They are emailed about a new User ID or email address.')
+    : `A temporary password is created automatically. ${EMAIL_READY ? 'It is emailed to the user if you enter an email address; otherwise it is shown to you once.' : 'It is shown to you once.'} It works for ${TEMP_DAYS} days, and the user must choose their own password at first sign-in.`;
+  $('#dlg-user').showModal();
+  f.elements.userId.focus();
+}
+$('#btn-add').addEventListener('click', () => openUser(null));
+$('#f-user').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, btn = $('#u-save');
+  const body = Object.fromEntries(['userId', 'name', 'email', 'department', 'role'].map((k) => [k, f.elements[k].value.trim()]));
+  if (!body.userId || !body.name) return showMsg($('#u-msg'), 'User ID and Full name are required.');
+  btn.disabled = true;
+  try {
+    if (EDITING) {
+      const r = await api(`/api/admin/users/${EDITING.id}`, 'PATCH', body);
+      $('#dlg-user').close();
+      if (EDITING.userId === ME.userId && r.signedOut) { location.href = '/login'; return; }
+      await load();
+      flash(r.changed ? `Saved changes to ${r.user.userId}.` : 'Nothing was changed.');
+    } else {
+      const r = await api('/api/admin/users', 'POST', body);
+      $('#dlg-user').close();
+      await load();
+      showResults('Account created', [{ ok: true, userId: r.user.userId, name: r.user.name, emailed: r.emailed, tempPassword: r.tempPassword, email: r.user.email }]);
+    }
+  } catch (err) { showMsg($('#u-msg'), err.message); }
+  finally { btn.disabled = false; }
+});
+
+// ---------- Row actions ----------
+$('#rows').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const u = USERS.find((x) => x.id === Number(b.dataset.id)); if (!u) return;
+  const who = `${u.userId} – ${u.name}`;
+  const act = b.dataset.act;
+  if (act === 'edit') return openUser(u);
+  if (act === 'reset') return confirmAct('Reset password',
+    `Give ${who} a new temporary password? Their current password stops working and they are signed out. ` +
+    (u.email && EMAIL_READY ? `The new password is emailed to ${u.email}.` : 'The new password will be shown to you once.'),
+    'Reset password', 'primary', async () => {
+      const r = await api(`/api/admin/users/${u.id}/reset-password`, 'POST');
+      await load();
+      showResults('Password reset', [{ ok: true, userId: r.user.userId, name: r.user.name, emailed: r.emailed, tempPassword: r.tempPassword, email: r.user.email }]);
+    });
+  if (act === 'disable') return confirmAct('Disable account',
+    `Disable ${who}? They are signed out at once and cannot sign in. Their tickets and history are kept, and you can enable the account again at any time.`,
+    'Disable', 'danger', async () => { await api(`/api/admin/users/${u.id}/disable`, 'POST'); await load(); flash(`${u.userId} is disabled.`); });
+  if (act === 'enable') return confirmAct('Enable account', `Enable ${who} again? They can sign in with their existing password.`,
+    'Enable', 'primary', async () => { await api(`/api/admin/users/${u.id}/enable`, 'POST'); await load(); flash(`${u.userId} is enabled.`); });
+  if (act === 'unlock') return confirmAct('Unlock account', `Unlock ${who} now, instead of waiting for the 15-minute lock to end?`,
+    'Unlock', 'primary', async () => { await api(`/api/admin/users/${u.id}/unlock`, 'POST'); await load(); flash(`${u.userId} is unlocked.`); });
+  if (act === 'delete') {
+    if (u.tickets > 0) return confirmAct('Cannot delete',
+      `${who} has raised ${u.tickets} ticket${u.tickets === 1 ? '' : 's'}, so the account cannot be deleted (its tickets would lose their owner). ` +
+      (u.active ? 'Disable it instead: they cannot sign in, and their tickets are kept.' : 'It is already disabled.'),
+      u.active ? 'Disable instead' : null, 'danger',
+      async () => { await api(`/api/admin/users/${u.id}/disable`, 'POST'); await load(); flash(`${u.userId} is disabled.`); });
+    return confirmAct('Delete user', `Delete user ${who}? This cannot be undone.`, 'Delete permanently', 'danger',
+      async () => { await api(`/api/admin/users/${u.id}`, 'DELETE'); await load(); flash(`${u.userId} was deleted.`); });
+  }
+});
+
+let CONFIRM = null;
+function confirmAct(title, text, okLabel, okClass, fn) {
+  $('#c-title').textContent = title; $('#c-text').textContent = text; clearMsg($('#c-msg'));
+  const ok = $('#c-ok'); ok.hidden = !okLabel; ok.textContent = okLabel || ''; ok.className = okClass; ok.disabled = false;
+  CONFIRM = fn; $('#dlg-confirm').showModal();
+}
+$('#c-ok').addEventListener('click', async () => {
+  const ok = $('#c-ok'); ok.disabled = true;
+  try { await CONFIRM(); if ($('#dlg-confirm').open) $('#dlg-confirm').close(); }
+  catch (err) { showMsg($('#c-msg'), err.message); }
+  finally { ok.disabled = false; }
+});
+
+function flash(text) {
+  const n = $('#mailnote').cloneNode(); n.removeAttribute('id'); n.hidden = false; n.className = 'msg ok'; n.style.display = 'block'; n.style.marginTop = '0';
+  n.style.marginBottom = '12px'; n.textContent = text; n.setAttribute('role', 'status');
+  $('.toolbar').before(n); setTimeout(() => n.remove(), 5000);
+}
+
+// ---------- Results with temporary passwords (shown once, never stored) ----------
+let SLIPS = [];
+function showResults(title, results) {
+  $('#r-title').textContent = title;
+  const made = results.filter((r) => r.ok), failed = results.filter((r) => !r.ok);
+  SLIPS = made.filter((r) => r.tempPassword);
+  const lines = [];
+  if (made.length) lines.push(`<p style="margin-top:0"><b>${made.length}</b> account${made.length === 1 ? '' : 's'} ready.${failed.length ? ` <b style="color:var(--err)">${failed.length}</b> row${failed.length === 1 ? '' : 's'} could not be added (see below).` : ''}</p>`);
+  else if (failed.length) lines.push(`<p style="margin-top:0;color:var(--err)">No accounts were created.</p>`);
+  if (SLIPS.length) lines.push(`<div class="warnbox">Write down or print these temporary passwords now: they are <b>shown only once</b>. Each works for ${TEMP_DAYS} days and must be changed at first sign-in.</div>`);
+  lines.push(`<table class="rtable"><thead><tr>${results.some((r) => r.line) ? '<th>Row</th>' : ''}<th>User ID</th><th>Name</th><th>Result</th></tr></thead><tbody>${
+    results.map((r) => `<tr>${results.some((x) => x.line) ? `<td>${r.line || ''}</td>` : ''}<td><b>${esc(r.userId)}</b></td><td>${esc(r.name)}</td><td>${
+      !r.ok ? `<span class="b b-err">Not added</span> ${esc(r.error)}`
+      : r.emailed ? `<span class="b b-ok">Emailed</span> temporary password sent to the user${r.email ? ' (' + esc(r.email) + ')' : ''}`
+      : `Temporary password: <span class="pw">${esc(r.tempPassword)}</span>`}</td></tr>`).join('')}</tbody></table>`);
+  $('#r-body').innerHTML = lines.join('');
+  $('#r-print').hidden = !SLIPS.length;
+  $('#dlg-result').showModal();
+}
+$('#dlg-result').addEventListener('close', () => { $('#r-body').innerHTML = ''; $('#print').innerHTML = ''; SLIPS = []; });
+$('#r-print').addEventListener('click', () => {
+  const url = location.origin + '/login';
+  $('#print').innerHTML = SLIPS.map((s) => `<div class="slip"><h3>IPEC HelpDesk Ticketing System – your account</h3>
+    <div>Name: <b>${esc(s.name)}</b></div><div>User ID: <b>${esc(s.userId)}</b></div>
+    <div style="margin:6px 0">Temporary password: <span class="pw">${esc(s.tempPassword)}</span></div>
+    <div>Sign in at ${esc(url)} and choose your own password. This temporary password works for ${TEMP_DAYS} days.</div></div>`).join('');
+  window.print();
+  $('#print').innerHTML = '';
+});
+
+// ---------- Import ----------
+// Reads CSV text: quoted fields, commas or semicolons, Windows line ends, Excel's UTF-8 mark
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/, 1)[0];
+  const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const COLS = { userid: 'userId', employeeid: 'userId', empid: 'userId', id: 'userId', name: 'name', fullname: 'name',
+  email: 'email', emailid: 'email', emailaddress: 'email', department: 'department', dept: 'department', role: 'role' };
+let IMPORT_ROWS = [];
+$('#btn-import').addEventListener('click', () => {
+  $('#i-file').value = ''; $('#i-preview').textContent = ''; clearMsg($('#i-msg')); $('#i-go').disabled = true; IMPORT_ROWS = [];
+  $('#dlg-import').showModal();
+});
+$('#tpl').addEventListener('click', (e) => {
+  e.preventDefault();
+  const csv = 'UserID,Name,Email,Department,Role\r\n21901,First Sample Name,first.sample@ipec.org.in,CSE,user\r\n21902,Second Sample Name,,IT,user\r\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'helpdesk-users-sample.csv';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('#i-file').addEventListener('change', async () => {
+  clearMsg($('#i-msg')); $('#i-preview').textContent = ''; $('#i-go').disabled = true; IMPORT_ROWS = [];
+  const file = $('#i-file').files[0]; if (!file) return;
+  if (/\.xlsx?$/i.test(file.name)) return showMsg($('#i-msg'), 'This is an Excel workbook. In Excel use File → Save As → CSV (Comma delimited), then choose the .csv file.');
+  if (file.size > 300000) return showMsg($('#i-msg'), 'The file is too large. Import at most 500 users at a time.');
+  const rows = parseCsv(await file.text()).filter((r) => r.some((c) => c.trim()));
+  if (rows.length < 2) return showMsg($('#i-msg'), 'The file needs a heading row and at least one user row.');
+  const map = rows[0].map((h) => COLS[h.toLowerCase().replace(/[^a-z]/g, '')]);
+  if (!map.includes('userId') || !map.includes('name')) return showMsg($('#i-msg'), 'The heading row must include UserID and Name columns.');
+  IMPORT_ROWS = rows.slice(1).map((r, i) => {
+    const o = { line: i + 2 }; map.forEach((k, j) => { if (k && !o[k]) o[k] = (r[j] || '').trim(); }); return o;
+  });
+  if (IMPORT_ROWS.length > 500) { IMPORT_ROWS = []; return showMsg($('#i-msg'), `The file has ${rows.length - 1} users. Import at most 500 at a time.`); }
+  const dup = IMPORT_ROWS.map((r) => r.userId).filter((v, i, a) => v && a.indexOf(v) !== i);
+  $('#i-preview').innerHTML = `<b>${IMPORT_ROWS.length}</b> user row${IMPORT_ROWS.length === 1 ? '' : 's'} found, for example: ${
+    IMPORT_ROWS.slice(0, 3).map((r) => `${esc(r.userId)} ${esc(r.name)}`).join('; ')}.` +
+    (dup.length ? ` <span style="color:var(--err)">User ID repeated in the file: ${esc([...new Set(dup)].join(', '))} (only the first is added).</span>` : '');
+  $('#i-go').disabled = false;
+});
+$('#i-go').addEventListener('click', async () => {
+  const btn = $('#i-go'); btn.disabled = true; btn.textContent = 'Creating accounts…';
+  try {
+    const r = await api('/api/admin/users/import', 'POST', { rows: IMPORT_ROWS });
+    $('#dlg-import').close(); await load();
+    showResults('Import finished', r.results);
+  } catch (err) { showMsg($('#i-msg'), err.message); btn.disabled = false; }
+  finally { btn.textContent = 'Create accounts'; }
+});
+
+// ---------- Change log ----------
+const ACTIONS = { add: 'Added', import: 'Imported', edit: 'Edited', 'reset-password': 'Reset password', disable: 'Disabled', enable: 'Enabled', unlock: 'Unlocked', delete: 'Deleted' };
+$('#btn-log').addEventListener('click', async () => {
+  $('#l-body').innerHTML = '<p class="hint">Loading…</p>'; $('#dlg-log').showModal();
+  try {
+    const log = await api('/api/admin/audit');
+    $('#l-body').innerHTML = log.length ? `<table class="rtable"><thead><tr><th>When</th><th>By</th><th>Action</th><th>User</th><th>Details</th></tr></thead><tbody>${
+      log.map((l) => `<tr><td style="white-space:nowrap">${esc(when(l.at))}</td><td>${esc(l.by)}</td><td>${esc(ACTIONS[l.action] || l.action)}</td><td><b>${esc(l.userId)}</b></td><td>${esc(l.details)}</td></tr>`).join('')
+    }</tbody></table><p class="hint">Latest 300 changes, newest first.</p>` : '<p class="hint">No changes recorded yet.</p>';
+  } catch (err) { $('#l-body').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+});
+
+// ---------- Start ----------
+$('#logout').addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  location.href = '/login';
+});
+(async () => {
+  try {
+    ME = await api('/api/me');
+    if (ME.role !== 'admin') { location.href = '/'; return; }
+    $('#me').textContent = `${ME.name} (${ME.userId})`;
+    await load();
+  } catch (err) { $('#rows').innerHTML = `<tr><td colspan="9" class="empty">${esc(err.message)}</td></tr>`; }
+})();
+</script>
+</body>
+</html>
