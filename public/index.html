@@ -66,6 +66,8 @@
   .p-Medium,.p-Low{background:#f1f2f0;color:var(--muted)}
   .tk-body{border-top:1px solid var(--line);padding:10px 12px;display:none;font-size:13.5px}
   .tk.open .tk-body{display:block}
+  .tk.flash{animation:flash 2s ease-out}
+  @keyframes flash{from{background:var(--done-bg);border-color:var(--done)}to{background:#fff}}
   .kv{display:grid;grid-template-columns:100px 1fr;gap:3px 10px;margin-bottom:10px}
   .kv dt{color:var(--muted)} .kv dd{margin:0;white-space:pre-wrap;word-break:break-word}
   .hist{border-left:2px solid var(--line);margin:0 0 10px 4px;padding-left:12px;font-size:12.5px}
@@ -196,6 +198,7 @@
       <select id="fcat" aria-label="Filter by type"><option value="">All types</option></select>
       <input id="q" type="search" placeholder="Search ticket no., name, block, room" aria-label="Search">
     </div>
+    <div class="msg" id="lmsg" role="status" style="margin:0 0 8px"></div>
     <div class="list" id="list"></div>
   </section>
 </main>
@@ -318,9 +321,20 @@ $('#list').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, data = Object.fromEntries(new FormData(f));
   const btn = f.querySelector('button'); btn.disabled = true;
-  try { await api('/api/tickets/' + encodeURIComponent(f.dataset.id), { method: 'PATCH', body: JSON.stringify(data) }); await refresh(); }
-  catch (err) { alert(err.message); }
-  finally { btn.disabled = false; }
+  const id = f.dataset.id;
+  try {
+    await api('/api/tickets/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(data) });
+    // Go back to the plain ticket list: close every opened ticket, reload, and scroll the list to the top
+    document.querySelectorAll('.tk.open').forEach(tk => tk.classList.remove('open'));
+    await refresh();
+    const list = $('#list'); list.scrollTop = 0;
+    $('#listh').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const lm = $('#lmsg'); lm.className = 'msg ok'; lm.textContent = `Ticket ${id} updated to "${data.status}".`;
+    clearTimeout(lm._t); lm._t = setTimeout(() => { lm.className = 'msg'; }, 4000);
+    const row = [...list.querySelectorAll('.tk')].find(tk => tk.dataset.id === id);
+    if (row) { row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 2000); }
+  }
+  catch (err) { alert(err.message); btn.disabled = false; }
 });
 
 $('#f').addEventListener('submit', async e => {
