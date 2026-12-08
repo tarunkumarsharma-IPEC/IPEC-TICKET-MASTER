@@ -56,14 +56,28 @@ async function withHistory(rows, conn = pool) {
   return rows.map((r) => toTicket(r, by.get(r.seq) || []));
 }
 
-// Tickets this user may see, newest first: an admin sees all, anyone else only the tickets they raised
-// (tickets.created_by -> users.id)
+// Tickets this user may see, newest first:
+//  - an admin sees all;
+//  - staff see the tickets of the departments mapped to them (user_departments) and the ones they raised;
+//  - anyone else sees only the tickets they raised (tickets.created_by -> users.id)
 const canSeeAll = (user) => user && user.role === 'admin';
+
+// Departments (ticket problem types) a staff member handles
+async function staffCategories(user, conn = pool) {
+  if (!user || user.role !== 'staff') return [];
+  const [rows] = await conn.query('SELECT category FROM user_departments WHERE user_ref = ? ORDER BY category', [user.id]);
+  return rows.map((r) => r.category);
+}
+
 async function listTickets(user) {
-  const [rows] = canSeeAll(user)
-    ? await pool.query('SELECT * FROM tickets ORDER BY seq DESC')
+  if (canSeeAll(user)) return withHistory((await pool.query('SELECT * FROM tickets ORDER BY seq DESC'))[0]);
+  const cats = await staffCategories(user);
+  const [rows] = cats.length
+    ? await pool.query('SELECT * FROM tickets WHERE created_by = ? OR category IN (?) ORDER BY seq DESC', [user.id, cats])
     : await pool.query('SELECT * FROM tickets WHERE created_by = ? ORDER BY seq DESC', [user.id]);
-  return withHistory(rows);
+  const list = await withHistory(rows);
+  rows.forEach((r, i) => { list[i].mine = r.created_by === user.id; }); // staff: tell their own tickets apart
+  return list;
 }
 
 async function getTicket(id, conn = pool) {
@@ -97,13 +111,15 @@ async function createTicket(t) {
 }
 
 // Change a ticket's status and add a history row; returns { ticket, old },
-// or null if the ticket does not exist or belongs to someone else (non-admins see only their own)
+// or null if the ticket does not exist or this user may not see it (see listTickets)
 async function updateStatus(id, status, by, remark, user) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows] = await conn.query('SELECT seq, status, created_by FROM tickets WHERE seq = ? FOR UPDATE', [seqOf(id)]);
-    if (!rows.length || (!canSeeAll(user) && rows[0].created_by !== user.id)) { await conn.rollback(); return null; }
+    const [rows] = await conn.query('SELECT seq, status, created_by, category FROM tickets WHERE seq = ? FOR UPDATE', [seqOf(id)]);
+    const allowed = rows.length && (canSeeAll(user) || rows[0].created_by === user.id
+      || (await staffCategories(user, conn)).includes(rows[0].category));
+    if (!allowed) { await conn.rollback(); return null; }
     const { seq, status: old } = rows[0];
     const now = new Date();
     await conn.query('UPDATE tickets SET status = ?, updated_at = ? WHERE seq = ?', [status, now, seq]);
@@ -120,4 +136,4 @@ async function updateStatus(id, status, by, remark, user) {
   }
 }
 
-module.exports = { init, listTickets, getTicket, createTicket, updateStatus, pool: () => pool };
+module.exports = { init, staffCategories, listTickets, getTicket, createTicket, updateStatus, pool: () => pool };

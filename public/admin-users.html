@@ -55,6 +55,12 @@
   .b-ok{background:var(--ok-bg);color:var(--ok)} .b-warn{background:var(--warn-bg);color:var(--warn)}
   .b-err{background:var(--err-bg);color:var(--err)} .b-grey{background:var(--grey-bg);color:#57534e}
   .b-admin{background:#e6edfd;color:#1d4ed8}
+  .b-staff{background:#e3f4ec;color:#0f6e56}
+  .handles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+  .handles label{display:flex;align-items:center;gap:7px;margin:0;font-weight:400;border:1px solid #d6dae0;border-radius:7px;padding:6px 9px;cursor:pointer;font-size:13.5px}
+  .handles label:has(input:checked){border-color:#0f6e56;background:#e3f4ec;color:#0f6e56}
+  .handles input{width:auto;margin:0}
+  .hcell{font-size:12.5px;color:#0f6e56}
   td.actions{white-space:nowrap;text-align:right}
   td.actions button{padding:3px 9px;font-size:12.5px;margin-left:4px}
   td.actions button.del{color:var(--err)} td.actions button.del:hover{border-color:var(--err)}
@@ -92,7 +98,7 @@
     .slip h3{margin:0 0 8px;font-size:15px}
     .slip .pw{font-size:17px}
   }
-  @media (max-width:700px){ .grid{grid-template-columns:1fr} th:nth-child(4),td:nth-child(4),th:nth-child(7),td:nth-child(7){display:none} }
+  @media (max-width:700px){ .grid{grid-template-columns:1fr} th:nth-child(4),td:nth-child(4),th:nth-child(8),td:nth-child(8){display:none} }
 </style>
 </head>
 <body>
@@ -152,12 +158,12 @@
       <option value="all">All accounts</option>
     </select>
     <select id="frole" aria-label="Role">
-      <option value="">All roles</option><option value="admin">Admins</option><option value="user">Users</option>
+      <option value="">All roles</option><option value="admin">Admins</option><option value="staff">Staff</option><option value="user">Users</option>
     </select>
   </div>
   <div class="panel">
     <table>
-      <thead><tr><th>User ID</th><th>Name</th><th>Department</th><th>Email</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Tickets</th><th style="text-align:right">Actions</th></tr></thead>
+      <thead><tr><th>User ID</th><th>Name</th><th>Department</th><th>Email</th><th>Role</th><th>Handles</th><th>Status</th><th>Last sign-in</th><th>Tickets</th><th style="text-align:right">Actions</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -170,10 +176,15 @@
     <div class="db">
       <div class="grid">
         <div><label for="u-userId">User ID (Employee ID) <span class="req">*</span></label><input id="u-userId" name="userId" maxlength="50" autocomplete="off" required></div>
-        <div><label for="u-role">Role</label><select id="u-role" name="role"><option value="user">User</option><option value="admin">Admin</option></select></div>
+        <div><label for="u-role">Role</label><select id="u-role" name="role"><option value="user">User</option><option value="staff">Staff (handles tickets)</option><option value="admin">Admin</option></select></div>
         <div class="full"><label for="u-name">Full name <span class="req">*</span></label><input id="u-name" name="name" maxlength="200" required></div>
         <div><label for="u-email">Email</label><input id="u-email" name="email" type="email" maxlength="200" placeholder="name@ipec.org.in"></div>
         <div><label for="u-department">Department</label><input id="u-department" name="department" maxlength="200" placeholder="e.g. CSE"></div>
+        <fieldset class="full" id="u-handles-box" hidden style="border:0;padding:0;margin:6px 0 0">
+          <legend style="font-weight:600;font-size:13px;padding:0">Handles these departments <span class="req">*</span></legend>
+          <div class="handles" id="u-handles"></div>
+          <p class="hint" style="margin:6px 0 0">New tickets of these departments are emailed to this person, and they can see and update them.</p>
+        </fieldset>
       </div>
       <p class="hint" id="u-hint"></p>
       <div class="msg" id="u-msg" role="alert"></div>
@@ -186,8 +197,9 @@
 <dialog id="dlg-import" aria-labelledby="i-title">
   <div class="dh"><h2 id="i-title">Import users from Excel / CSV</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
   <div class="db">
-    <p class="hint" style="margin-top:0">The file needs a heading row with these columns: <b>UserID, Name, Email, Department, Role</b>.
-      UserID and Name are required; Role is <i>user</i> or <i>admin</i> (blank = user).</p>
+    <p class="hint" style="margin-top:0">The file needs a heading row with these columns: <b>UserID, Name, Email, Department, Role</b>, and optionally <b>Handles</b>.
+      UserID and Name are required; Role is <i>user</i>, <i>staff</i> or <i>admin</i> (blank = user).
+      For staff, <b>Handles</b> lists the departments whose tickets they handle, separated by semicolons, e.g. <i>Carpentry; Plumbing</i>.</p>
     <p class="hint">From Excel: <b>File &rarr; Save As &rarr; CSV (Comma delimited)</b>, then choose that file here.
       <a href="#" id="tpl">Download a sample file</a></p>
     <label for="i-file">CSV file</label>
@@ -240,7 +252,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (iso) => iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 const day = (iso) => iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-let ME = null, USERS = [], TEMP_DAYS = 7, EMAIL_READY = true;
+let ME = null, USERS = [], TEMP_DAYS = 7, EMAIL_READY = true, DEPTS = [];
+const deptName = (k) => (DEPTS.find((d) => d.key === k) || {}).label || k;
 
 async function api(url, method = 'GET', body) {
   const r = await fetch(url, { method, headers: body !== undefined || method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
@@ -261,7 +274,7 @@ document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (
 // ---------- List ----------
 async function load() {
   const r = await api('/api/admin/users');
-  USERS = r.users; TEMP_DAYS = r.tempDays; EMAIL_READY = r.emailReady;
+  USERS = r.users; TEMP_DAYS = r.tempDays; EMAIL_READY = r.emailReady; DEPTS = r.departments || [];
   $('#mailnote').hidden = EMAIL_READY;
   render();
   await loadSignups();
@@ -321,7 +334,7 @@ function statusBadges(u) {
 function render() {
   const q = $('#q').value.trim().toLowerCase(), st = $('#fstatus').value, role = $('#frole').value;
   const list = USERS.filter((u) => (st === 'all' || (st === 'active') === u.active) && (!role || u.role === role) &&
-    (!q || [u.userId, u.name, u.email, u.department].some((v) => String(v || '').toLowerCase().includes(q))));
+    (!q || [u.userId, u.name, u.email, u.department, ...(u.departments || []).map(deptName)].some((v) => String(v || '').toLowerCase().includes(q))));
   const active = USERS.filter((u) => u.active).length;
   $('#count').textContent = `${active} active · ${USERS.length - active} disabled`;
   $('#rows').innerHTML = list.length ? list.map((u) => {
@@ -332,7 +345,8 @@ function render() {
       <td>${esc(u.name)}</td>
       <td>${esc(u.department)}</td>
       <td>${esc(u.email) || '<small>no email</small>'}</td>
-      <td>${u.role === 'admin' ? '<span class="b b-admin">Admin</span>' : 'User'}</td>
+      <td>${u.role === 'admin' ? '<span class="b b-admin">Admin</span>' : u.role === 'staff' ? '<span class="b b-staff">Staff</span>' : 'User'}</td>
+      <td class="hcell">${(u.departments || []).map((k) => esc(deptName(k))).join(', ')}</td>
       <td>${statusBadges(u)}</td>
       <td>${u.lastLoginAt ? esc(when(u.lastLoginAt)) : '<small>never</small>'}</td>
       <td style="text-align:center">${u.tickets}</td>
@@ -342,7 +356,7 @@ function render() {
         (u.active ? btn('disable', 'Disable') : btn('enable', 'Enable')) +
         btn('delete', 'Delete', 'del')}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="9" class="empty">${USERS.length ? 'No accounts match this view.' : 'No accounts yet.'}</td></tr>`;
+  }).join('') : `<tr><td colspan="10" class="empty">${USERS.length ? 'No accounts match this view.' : 'No accounts yet.'}</td></tr>`;
 }
 ['#q', '#fstatus', '#frole'].forEach((s) => $(s).addEventListener('input', render));
 
@@ -354,6 +368,8 @@ function openUser(u) {
   $('#u-title').textContent = u ? `Edit user ${u.userId}` : 'Add user';
   $('#u-save').textContent = u ? 'Save changes' : 'Create user';
   if (u) for (const k of ['userId', 'name', 'email', 'department', 'role']) f.elements[k].value = u[k] || '';
+  $('#u-handles').innerHTML = DEPTS.map((d) => `<label><input type="checkbox" value="${esc(d.key)}" ${u && (u.departments || []).includes(d.key) ? 'checked' : ''}>${esc(d.label)}</label>`).join('');
+  showHandles();
   const self = u && u.userId === ME.userId;
   f.elements.role.disabled = !!self;
   $('#u-hint').textContent = u
@@ -364,11 +380,15 @@ function openUser(u) {
   f.elements.userId.focus();
 }
 $('#btn-add').addEventListener('click', () => openUser(null));
+function showHandles() { $('#u-handles-box').hidden = $('#u-role').value !== 'staff'; }
+$('#u-role').addEventListener('change', showHandles);
 $('#f-user').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target, btn = $('#u-save');
   const body = Object.fromEntries(['userId', 'name', 'email', 'department', 'role'].map((k) => [k, f.elements[k].value.trim()]));
   if (!body.userId || !body.name) return showMsg($('#u-msg'), 'User ID and Full name are required.');
+  body.departments = body.role === 'staff' ? [...document.querySelectorAll('#u-handles input:checked')].map((c) => c.value) : [];
+  if (body.role === 'staff' && !body.departments.length) return showMsg($('#u-msg'), 'Tick at least one department that this staff member handles.');
   btn.disabled = true;
   try {
     if (EDITING) {
@@ -488,7 +508,8 @@ function parseCsv(text) {
   return rows;
 }
 const COLS = { userid: 'userId', employeeid: 'userId', empid: 'userId', id: 'userId', name: 'name', fullname: 'name',
-  email: 'email', emailid: 'email', emailaddress: 'email', department: 'department', dept: 'department', role: 'role' };
+  email: 'email', emailid: 'email', emailaddress: 'email', department: 'department', dept: 'department', role: 'role',
+  handles: 'departments', handlesdepartments: 'departments', handlesdepartment: 'departments' };
 let IMPORT_ROWS = [];
 $('#btn-import').addEventListener('click', () => {
   $('#i-file').value = ''; $('#i-preview').textContent = ''; clearMsg($('#i-msg')); $('#i-go').disabled = true; IMPORT_ROWS = [];
@@ -496,7 +517,7 @@ $('#btn-import').addEventListener('click', () => {
 });
 $('#tpl').addEventListener('click', (e) => {
   e.preventDefault();
-  const csv = 'UserID,Name,Email,Department,Role\r\n21901,First Sample Name,first.sample@ipec.org.in,CSE,user\r\n21902,Second Sample Name,,IT,user\r\n';
+  const csv = 'UserID,Name,Email,Department,Role,Handles\r\n21901,First Sample Name,first.sample@ipec.org.in,CSE,user,\r\n21902,Second Sample Name,,IT,user,\r\n21903,Maintenance Supervisor,maintenance.sample@ipec.org.in,Maintenance,staff,Carpentry; Plumbing\r\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'helpdesk-users-sample.csv';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -555,7 +576,7 @@ $('#logout').addEventListener('click', async () => {
     $('#me').textContent = ME.name; $('#me-id').textContent = `User ID ${ME.userId}`;
     $('#me-initials').textContent = ME.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
     await load();
-  } catch (err) { $('#rows').innerHTML = `<tr><td colspan="9" class="empty">${esc(err.message)}</td></tr>`; }
+  } catch (err) { $('#rows').innerHTML = `<tr><td colspan="10" class="empty">${esc(err.message)}</td></tr>`; }
 })();
 </script>
 </body>

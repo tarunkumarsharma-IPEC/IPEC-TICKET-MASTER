@@ -22,6 +22,8 @@
   .stat{border:1px solid var(--line);border-radius:8px;padding:3px 12px;min-width:84px}
   .stat b{display:block;font-size:18px;line-height:1.15;font-variant-numeric:tabular-nums}
   .stat span{font-size:11.5px;color:var(--muted)}
+  .stat.late{border-color:#f0c36d;background:#fff7e6} .stat.late b,.stat.late span{color:#8a5a00}
+  .ub-role.staff{background:#d5f0e3;color:#0f5e46}
   main{flex:1;width:100%;display:grid;grid-template-columns:minmax(340px,410px) 1fr;gap:14px;padding:12px 20px;max-width:1500px;margin:0 auto}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;display:flex;flex-direction:column;min-width:0}
   .panel h2{font-size:15px;margin:0 0 4px;flex:none}
@@ -123,7 +125,7 @@
   @media (max-width:900px){
     main{grid-template-columns:1fr;padding:12px}
     .brand{width:100%} .brand img{width:100%;height:auto}
-    header{padding:0 12px 10px 0}.stats{margin-left:12px;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.stat{min-width:0;padding:4px 8px}
+    header{padding:0 12px 10px 0}.stats{margin-left:12px;width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:6px}.stat{min-width:0;padding:4px 8px}
     textarea{min-height:80px}
     .upd{grid-template-columns:1fr 1fr}
     .upd button{grid-column:1/-1}
@@ -194,6 +196,9 @@
   <section class="panel" aria-labelledby="listh">
     <h2 id="listh">All tickets</h2>
     <div class="toolbar">
+      <select id="fview" aria-label="Which tickets" hidden>
+        <option value="dept">My departments' tickets</option><option value="mine">Tickets I raised</option>
+      </select>
       <div id="chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
       <select id="fcat" aria-label="Filter by type"><option value="">All types</option></select>
       <input id="q" type="search" placeholder="Search ticket no., name, block, room" aria-label="Search">
@@ -212,7 +217,12 @@ const ICONS = {
   Housekeeping:'<svg viewBox="0 0 24 24"><path d="M14 3 9 12"/><path d="M5 13h8l2 8H3z"/></svg>',
   Other:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".6"/></svg>'
 };
-let ME = null, META = null, TICKETS = [], FILTER = 'All', CATEGORY = '';
+let ME = null, META = null, TICKETS = [], FILTER = 'All', CATEGORY = '', VIEW = 'dept';
+const isStaff = () => ME && ME.role === 'staff';
+// Staff see two sets of tickets: those of the departments they handle, and those they raised themselves
+const inView = (t) => !isStaff() || (VIEW === 'mine' ? t.mine : (ME.departments || []).includes(t.category));
+// Not yet resolved more than 24 hours after it was raised
+const isLate = (t) => !['Resolved', 'Closed'].includes(t.status) && Date.now() - new Date(t.createdAt) > 864e5;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const when = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle:'medium', timeStyle:'short' });
@@ -231,10 +241,13 @@ async function init() {
   ME = await api('/api/me');
   $('#who-name').textContent = ME.name; $('#who-id').textContent = `User ID ${ME.userId}`;
   $('#who-initials').textContent = ME.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  $('#who-role').hidden = ME.role !== 'admin';
+  $('#who-role').hidden = !['admin', 'staff'].includes(ME.role);
+  if (isStaff()) { $('#who-role').textContent = 'Staff'; $('#who-role').classList.add('staff'); }
   $('#who').hidden = false;
   // Admins see every ticket; everyone else sees only the tickets they raised
   $('#listh').textContent = ME.role === 'admin' ? 'All tickets' : 'My tickets';
+  $('#fview').hidden = !isStaff();
+  $('#fview').addEventListener('change', (e) => { VIEW = e.target.value; setHeading(); render(); });
   $('#manage-users').hidden = ME.role !== 'admin'; // the Manage Users screen is for admins only
   if (ME.role === 'admin') fetch('/api/admin/bookings/count').then(r => r.ok ? r.json() : null).then(c => {
     if (c && c.pending) { const b = $('#bk-badge'); b.textContent = `${c.pending} to approve`; b.hidden = false; b.title = `${c.pending} booking request${c.pending === 1 ? '' : 's'} waiting for approval`; }
@@ -243,6 +256,7 @@ async function init() {
     if (c && c.pending) { const b = $('#su-badge'); b.textContent = `${c.pending} new`; b.hidden = false; b.title = `${c.pending} sign-up request${c.pending === 1 ? '' : 's'} waiting for approval`; }
   }).catch(() => {});
   META = await api('/api/meta');
+  setHeading();
   $('#co').textContent = META.companyName;
   document.title = META.companyName + ' - Helpdesk Tickets';
   $('#cats').innerHTML = META.categories.map(c =>
@@ -266,7 +280,29 @@ async function init() {
     location.href = '/login';
   });
   await refresh();
+  openFromLink();
   setInterval(refresh, 30000);
+}
+
+function setHeading() {
+  if (!isStaff() || !META) return;
+  $('#listh').textContent = VIEW === 'mine' ? 'Tickets I raised'
+    : `${(ME.departments || []).map(label).join(', ') || 'No department assigned'}: tickets`;
+}
+
+// A link from a ticket email (/?t=TKT-0042) opens that ticket in the list
+function openFromLink() {
+  const id = new URLSearchParams(location.search).get('t');
+  if (!id) return;
+  history.replaceState(null, '', '/');
+  let t = TICKETS.find((x) => x.id === id);
+  if (!t) { const lm = $('#lmsg'); lm.className = 'msg err'; lm.textContent = `Ticket ${id} is not in your list.`; return; }
+  if (!inView(t)) { VIEW = t.mine ? 'mine' : 'dept'; $('#fview').value = VIEW; setHeading(); }
+  FILTER = 'All'; CATEGORY = ''; $('#q').value = ''; $('#fcat').value = '';
+  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.s === 'All'));
+  render();
+  const row = [...document.querySelectorAll('.tk')].find((x) => x.dataset.id === id);
+  if (row) { row.classList.add('open', 'flash'); row.scrollIntoView({ block: 'center' }); setTimeout(() => row.classList.remove('flash'), 2000); }
 }
 
 function pickCat(el) {
@@ -276,14 +312,17 @@ function pickCat(el) {
 async function refresh() { TICKETS = await api('/api/tickets'); render(); }
 
 function render() {
+  const base = TICKETS.filter(inView);
   const counts = Object.fromEntries(META.statuses.map(s => [s, 0]));
-  TICKETS.forEach(t => counts[t.status]++);
-  $('#stats').innerHTML = `<div class="stat"><b>${TICKETS.length}</b><span>Total</span></div>` +
-    ['Open','In Progress','Resolved'].map(s => `<div class="stat"><b>${counts[s]}</b><span>${s}</span></div>`).join('');
+  base.forEach(t => counts[t.status]++);
+  const late = base.filter(isLate).length;
+  $('#stats').innerHTML = `<div class="stat"><b>${base.length}</b><span>Total</span></div>` +
+    ['Open','In Progress','Resolved'].map(s => `<div class="stat"><b>${counts[s]}</b><span>${s}</span></div>`).join('') +
+    (ME.role !== 'user' ? `<div class="stat ${late ? 'late' : ''}" title="Not resolved within 24 hours of being raised"><b>${late}</b><span>Over 24 h</span></div>` : '');
 
   const q = $('#q').value.trim().toLowerCase();
   const openIds = new Set([...document.querySelectorAll('.tk.open')].map(e => e.dataset.id));
-  const rows = TICKETS.filter(t =>
+  const rows = base.filter(t =>
     (FILTER === 'All' || t.status === FILTER) && (!CATEGORY || t.category === CATEGORY) &&
     (!q || [t.id, t.name, t.empId, t.location, t.description].join(' ').toLowerCase().includes(q)));
 
@@ -309,7 +348,7 @@ function render() {
           <button type="submit">Update</button>
         </form>
       </div>
-    </article>`).join('') : `<div class="empty">${TICKETS.length ? 'No tickets match this view.' : (ME.role === 'admin' ? 'No tickets yet.' : 'You have not raised any tickets yet.')}</div>`;
+    </article>`).join('') : `<div class="empty">${base.length ? 'No tickets match this view.' : (ME.role === 'admin' ? 'No tickets yet.' : isStaff() && VIEW === 'dept' ? 'No tickets for your departments yet.' : 'You have not raised any tickets yet.')}</div>`;
 }
 
 $('#list').addEventListener('click', e => {

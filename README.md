@@ -58,8 +58,8 @@ Admins see a **Manage Users** button in the blue account bar (address `/admin/us
 
 | Action | What happens |
 |---|---|
-| **+ Add user** | User ID, full name, email, department, role (user / admin). The system creates a temporary password such as `Ipec-7kQ4-29xm`. If the user has an email address it is emailed to them; otherwise it is shown **once** on screen, with **Print password slips** |
-| **Import from Excel / CSV** | In Excel, *File → Save As → CSV*. Columns: `UserID, Name, Email, Department, Role` (a sample file can be downloaded on the screen). Up to 500 users at a time; each row is reported as added or not added, with the reason |
+| **+ Add user** | User ID, full name, email, department, role (user / staff / admin; staff also tick the departments they handle). The system creates a temporary password such as `Ipec-7kQ4-29xm`. If the user has an email address it is emailed to them; otherwise it is shown **once** on screen, with **Print password slips** |
+| **Import from Excel / CSV** | In Excel, *File → Save As → CSV*. Columns: `UserID, Name, Email, Department, Role`, and for staff `Handles` (e.g. `Carpentry; Plumbing`) (a sample file can be downloaded on the screen). Up to 500 users at a time; each row is reported as added or not added, with the reason |
 | **Edit** | Change User ID, name, email, department or role. A new User ID or role signs the person out; they sign in again with the new User ID and the same password, and are emailed about a new User ID or email address. Tickets stay with the account |
 | **Reset password** | New temporary password (emailed, or shown once); the old password stops working and the person is signed out |
 | **Disable / Enable** | Disabled accounts cannot sign in and are signed out at once; tickets and history are kept |
@@ -67,6 +67,18 @@ Admins see a **Manage Users** button in the blue account bar (address `/admin/us
 | **Delete** | Only for an account that has **never raised a ticket**, after a "cannot be undone" confirmation. Otherwise the screen offers **Disable instead** |
 | **Sign-up requests** | A yellow panel at the top lists people waiting for approval (User ID, name, department, email, whether the email was checked). **Approve** creates the account (role User, with the password they chose); **Reject** asks for an optional reason. They are emailed either way |
 | **Change log** | Every add, import, edit, reset, disable, enable, unlock, delete, sign-up, approval and rejection, with who did it and when (table `user_audit`) |
+
+### Department staff: who handles each type of ticket
+
+Each problem type (Network / IT, Electrical, Carpentry, Plumbing, Housekeeping, Other / Admin) can be mapped to the people responsible for it:
+
+1. On **Manage Users**, add or edit the person, set **Role** to **Staff (handles tickets)** and tick the departments they handle under **Handles these departments** (one or more). Give them an **email address**: that is where the tickets go. The list shows a **Handles** column, and the role filter has **Staff**.
+2. **New tickets** and **status changes** of a department are emailed to all its **active staff members**, with management in Cc as before. Each email has an **Open ticket** button that opens that ticket (after sign-in if needed).
+   If no staff member with an email address is mapped to a department yet, its addresses in `config.json` (`departments` → `emails`) are used instead, so no ticket goes unnoticed.
+3. When a staff member signs in, the ticket list shows **only their departments' tickets** (heading e.g. "Electrical, Plumbing: tickets"), with an **Over 24 h** count of tickets not resolved within a day. They change the status and add a remark there; the employee is emailed as usual. A drop-down switches to **Tickets I raised** for their own complaints.
+4. Staff cannot see other departments' tickets or the Manage Users screen. Changing a person's role away from Staff removes their mapping and signs them out. Mapping changes are in the change log ("Handles: … → …").
+
+The mapping is stored in the `user_departments` table, added by `staff.sql` (already applied here) or, on a new install, by `auth.sql`.
 
 Safety rules: an admin cannot disable, delete or reset their own account, or remove their own admin role; and there must always be at least one active admin.
 
@@ -153,7 +165,7 @@ Edit **config.json**:
 | `blocks` | Blocks in the Block dropdown, for example `["A", "B", "C", "D"]`; add a letter here to add a block |
 | `database` | MySQL host, port, user (`helpdesk`), password and database name (`helpdesk`) |
 | `appUrl` | The address employees use, for example `http://10.0.0.25:3000`. It appears as a link in the emails |
-| `departments` | One entry per problem type, with the email address(es) of that department. Add or remove types here and the screen updates automatically |
+| `departments` | One entry per problem type, with the email address(es) of that department. These addresses are used only while no Staff member is mapped to the type (see "Department staff"). Add or remove types here and the screen updates automatically; keep the keys (`Network`, `Carpenter`, …) unchanged, because tickets and staff mappings use them |
 | `management` | Higher management email addresses, copied on every ticket |
 | `notifyManagementOn` | `"created"` copies management on new tickets; `"status"` also copies them on status changes. Remove `"status"` if that's too many emails |
 | `emailEmployeeOnStatusChange` | `true` emails the employee when their ticket's status changes |
@@ -180,6 +192,7 @@ All tickets are stored in the MySQL database `helpdesk`:
 | `tickets` | One row per ticket: number (TKT-0001…), raiser's details, block, room number, location ("Block C, Room 204"), problem type, priority, description, status, created and updated times |
 | `ticket_history` | Every status change: ticket, time, new status, who changed it, remark (linked to `tickets` by a foreign key) |
 | `users`, `sessions`, `password_resets` | Accounts (including when a temporary password expires), sign-ins and reset links (see auth.sql) |
+| `user_departments` | Which departments (problem types) each staff member handles: user, department key |
 | `user_audit` | Change log of the Manage Users screen: time, admin, action, User ID, details |
 | `signup_requests` | Sign-up requests from the login page: details, password hash, status (unverified / pending / approved / rejected), code hash and expiry, who decided and why |
 | `facilities` | Halls that can be booked: name, block, room, seats, equipment, notes, needs approval, bookable |
@@ -209,6 +222,7 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | `facilities.sql` | Adds the `facilities` and `bookings` tables and three sample halls (already applied here) |
 | `public/facilities.html` | The Facility Booking page |
 | `signup.sql` | Adds the `signup_requests` table (already applied here) |
+| `staff.sql` | Adds the Staff role and the `user_departments` table (already applied here) |
 | `Reset-MySQL-Root.ps1` | Resets a forgotten MySQL root password |
 | `manage-users.js`, `Add-Helpdesk-User.ps1` | Command-line: add, list, disable and enable accounts |
 | `Run-DB-Update.ps1` | Applies a database update file as MySQL root |

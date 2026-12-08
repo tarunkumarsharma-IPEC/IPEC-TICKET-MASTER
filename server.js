@@ -50,6 +50,15 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const deptLabel = (c) => config.departments[c]?.label || c;
 const deptEmails = (c) => config.departments[c]?.emails || [];
+// Who gets a department's ticket emails: its active staff members (Manage Users -> role Staff -> Handles),
+// or, when nobody is mapped to it yet, the addresses under that department in config.json
+async function deptRecipients(c) {
+  const [rows] = await db.pool().query(
+    `SELECT u.email FROM user_departments d JOIN users u ON u.id = d.user_ref
+     WHERE d.category = ? AND u.role = 'staff' AND u.is_active = 1 AND u.email <> ''`, [c]);
+  return rows.length ? rows.map((r) => r.email) : deptEmails(c);
+}
+const ticketLink = (t) => `${config.appUrl}/?t=${encodeURIComponent(t.id)}`;
 const fmt = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
 function ticketTable(t) {
@@ -61,7 +70,8 @@ function ticketTable(t) {
   ];
   return `<table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${
     rows.map(([k, v]) => `<tr><td style="border:1px solid #ccc;background:#f4f4f4;font-weight:bold">${esc(k)}</td><td style="border:1px solid #ccc">${esc(v).replace(/\n/g, '<br>')}</td></tr>`).join('')
-  }</table><p style="font-family:Arial,sans-serif;font-size:13px">Open the helpdesk: <a href="${esc(config.appUrl)}">${esc(config.appUrl)}</a></p>`;
+  }</table><p style="font-family:Arial,sans-serif;font-size:14px;margin:16px 0"><a href="${esc(ticketLink(t))}" style="background:#1a5fb4;color:#fff;padding:9px 18px;border-radius:6px;text-decoration:none;display:inline-block">Open ticket ${esc(t.id)}</a></p>
+  <p style="font-family:Arial,sans-serif;font-size:12px;color:#666">Or copy this link: ${esc(ticketLink(t))}</p>`;
 }
 
 // Returns true only when the email really went out (false in test mode or on failure)
@@ -122,9 +132,9 @@ async function createTicket(b, user) {
     description: clean(b.description, 2000),
   });
 
-  // Concerned department in To, higher management in Cc
+  // Concerned department's staff in To, higher management in Cc
   send({
-    to: deptEmails(t.category),
+    to: await deptRecipients(t.category),
     cc: config.notifyManagementOn.includes('created') ? config.management : [],
     subject: `[${t.priority}] New ${deptLabel(t.category)} ticket ${t.id} - ${t.location}`,
     html: `<p style="font-family:Arial,sans-serif">A new ticket has been raised for the <b>${esc(deptLabel(t.category))}</b> department.</p>${ticketTable(t)}`,
@@ -148,7 +158,7 @@ async function updateTicket(id, b, user) {
   const { ticket: t, old } = r;
 
   if (old !== b.status) {
-    const to = [...deptEmails(t.category)];
+    const to = await deptRecipients(t.category);
     if (config.emailEmployeeOnStatusChange && t.email) to.push(t.email);
     send({
       to, cc: config.notifyManagementOn.includes('status') ? config.management : [],
@@ -227,10 +237,14 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- Everything below needs a signed-in user ----------
     const user = await auth.currentUser(req);
-    if (p === '/api/me') return user ? json(res, 200, auth.publicUser(user)) : json(res, 401, { error: 'Please sign in.' });
+    if (p === '/api/me') {
+      if (!user) return json(res, 401, { error: 'Please sign in.' });
+      return json(res, 200, { ...auth.publicUser(user), departments: await db.staffCategories(user) }); // staff: departments they handle
+    }
     if (!user) {
       if (p.startsWith('/api/')) return json(res, 401, { error: 'Your session has ended. Please sign in again.' });
-      return redirect('/login' + (p === '/' ? '' : `?next=${encodeURIComponent(p)}`));
+      const back = p + url.search; // e.g. /?t=TKT-0042 from an email link
+      return redirect('/login' + (back === '/' ? '' : `?next=${encodeURIComponent(back)}`));
     }
     if (user.must_change) {
       if (p.startsWith('/api/')) return json(res, 403, { error: 'Please change your password first.' });
@@ -283,8 +297,11 @@ const server = http.createServer(async (req, res) => {
         return p.startsWith('/api/') ? json(res, 403, { error: 'Only an admin can manage users.' }) : redirect('/');
       }
       if (req.method === 'GET' && p === '/admin/users') return page(ADMIN_USERS);
-      const opts = { send, appUrl: config.appUrl, tempDays: TEMP_DAYS };
-      if (req.method === 'GET' && p === '/api/admin/users') return json(res, 200, { users: await usersAdmin.listUsers(), tempDays: TEMP_DAYS, emailReady });
+      const opts = { send, appUrl: config.appUrl, tempDays: TEMP_DAYS, departments: config.departments };
+      if (req.method === 'GET' && p === '/api/admin/users') {
+        return json(res, 200, { users: await usersAdmin.listUsers(), tempDays: TEMP_DAYS, emailReady,
+          departments: Object.entries(config.departments).map(([key, d]) => ({ key, label: d.label })) });
+      }
       if (req.method === 'GET' && p === '/api/admin/signups') return json(res, 200, { requests: await signup.listPending(), settings: signup.settings(config, emailReady) });
       if (req.method === 'GET' && p === '/api/admin/signups/count') return json(res, 200, { pending: await signup.countPending() });
       // Facility Booking: approvals and the list of halls

@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   full_name      VARCHAR(200) NOT NULL,
   email          VARCHAR(200) NOT NULL DEFAULT '',   -- needed for "Forgot password"
   department     VARCHAR(200) NOT NULL DEFAULT '',
-  role           ENUM('user','admin') NOT NULL DEFAULT 'user',
+  role           ENUM('user','staff','admin') NOT NULL DEFAULT 'user',  -- staff: handles the tickets of the departments in user_departments
   password_hash  VARCHAR(255) NOT NULL,
   must_change    TINYINT(1)   NOT NULL DEFAULT 1,    -- 1 = must set a new password at next login
   temp_expires_at DATETIME(3) NULL,                  -- when the temporary password stops working (see user-admin.sql)
@@ -94,5 +94,14 @@ SET @sql = IF(@has_fk = 0,
   'ALTER TABLE tickets ADD CONSTRAINT fk_ticket_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL',
   'DO 0');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- Which departments each staff member handles (see staff.sql)
+CREATE TABLE IF NOT EXISTS user_departments (
+  user_ref  INT UNSIGNED NOT NULL,
+  category  VARCHAR(40)  NOT NULL,
+  PRIMARY KEY (user_ref, category),
+  KEY idx_category (category),
+  CONSTRAINT fk_userdept_user FOREIGN KEY (user_ref) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 
 SHOW TABLES;

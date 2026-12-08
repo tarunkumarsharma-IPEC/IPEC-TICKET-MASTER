@@ -5,6 +5,9 @@
 //  - an admin cannot disable, delete, reset or demote their own account here (use Change password instead);
 //  - there must always be at least one active admin;
 //  - an account that has raised tickets cannot be deleted, only disabled, so its tickets keep their owner.
+//
+// Roles: user (raises tickets), staff (also handles the tickets of the departments mapped to them in
+// user_departments, see staff.sql) and admin (everything).
 
 const db = require('./db');
 const auth = require('./auth');
@@ -18,7 +21,7 @@ class UserError extends Error {
 }
 
 // ---------- Reading ----------
-function toUser(r) {
+function toUser(r, handles = []) {
   const now = new Date();
   return {
     id: r.id, userId: r.user_id, name: r.full_name, email: r.email, department: r.department, role: r.role,
@@ -29,6 +32,7 @@ function toUser(r) {
     lastLoginAt: r.last_login_at ? r.last_login_at.toISOString() : null,
     createdAt: r.created_at.toISOString(),
     tickets: Number(r.tickets || 0),
+    departments: handles, // staff only: the departments (ticket problem types) this person handles
   };
 }
 
@@ -36,7 +40,32 @@ async function listUsers() {
   const [rows] = await pool().query(
     `SELECT u.*, (SELECT COUNT(*) FROM tickets t WHERE t.created_by = u.id) AS tickets
      FROM users u ORDER BY u.is_active DESC, u.user_id`);
-  return rows.map(toUser);
+  const [maps] = await pool().query('SELECT user_ref, category FROM user_departments ORDER BY category');
+  const by = new Map();
+  for (const m of maps) (by.get(m.user_ref) || by.set(m.user_ref, []).get(m.user_ref)).push(m.category);
+  return rows.map((r) => toUser(r, r.role === 'staff' ? by.get(r.id) || [] : []));
+}
+
+async function handlesOf(id) {
+  const [rows] = await pool().query('SELECT category FROM user_departments WHERE user_ref = ? ORDER BY category', [id]);
+  return rows.map((r) => r.category);
+}
+const fullUser = async (id) => { const u = await getUser(id); return toUser(u, u.role === 'staff' ? await handlesOf(u.id) : []); };
+
+// Replace the departments a person handles (none unless their role is staff)
+async function setHandles(id, cats) {
+  const conn = await pool().getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM user_departments WHERE user_ref = ?', [id]);
+    if (cats.length) await conn.query('INSERT INTO user_departments (user_ref, category) VALUES ?', [cats.map((c) => [id, c])]);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 async function getUser(id, conn = pool()) {
@@ -57,7 +86,21 @@ async function audit(actor, action, targetUserId, details = '', conn = pool()) {
 }
 
 // ---------- Checks ----------
-function clean(b) {
+// Departments as sent by the screen (a list of keys) or a CSV file ("Electrical; Plumbing", keys or labels)
+function parseHandles(v, departments) {
+  const items = (Array.isArray(v) ? v : String(v ?? '').split(/[;,|]/)).map((x) => String(x).trim()).filter(Boolean);
+  const out = [];
+  for (const it of items) {
+    const key = Object.keys(departments).find((k) => k.toLowerCase() === it.toLowerCase()
+      || String(departments[k].label || '').toLowerCase() === it.toLowerCase());
+    if (!key) throw new UserError(`Unknown department "${it.slice(0, 60)}". Use: ${Object.values(departments).map((d) => d.label).join(', ')}.`);
+    if (!out.includes(key)) out.push(key);
+  }
+  return out.sort();
+}
+const handlesLabel = (cats, departments) => cats.map((c) => departments[c]?.label || c).join(', ');
+
+function clean(b, departments = {}) {
   const s = (v, n) => String(v ?? '').trim().slice(0, n);
   const f = {
     userId: s(b.userId, 60), name: s(b.name, 210), email: s(b.email, 210).toLowerCase(),
@@ -70,7 +113,9 @@ function clean(b) {
   if (f.name.length > 200) throw new UserError('Name can be at most 200 characters.');
   if (f.email && (f.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))) throw new UserError('Email address is not valid.');
   if (f.department.length > 200) throw new UserError('Department can be at most 200 characters.');
-  if (!['user', 'admin'].includes(f.role)) throw new UserError('Role must be user or admin.');
+  if (!['user', 'staff', 'admin'].includes(f.role)) throw new UserError('Role must be user, staff or admin.');
+  f.departments = f.role === 'staff' ? parseHandles(b.departments, departments) : [];
+  if (f.role === 'staff' && !f.departments.length) throw new UserError('Choose at least one department that this staff member handles.');
   return f;
 }
 
@@ -113,7 +158,7 @@ function accountEmail(opts, u, tempPassword, intro) {
 // Create one account with a generated temporary password. It is emailed when the user has an email address;
 // otherwise (or if sending fails) it is returned so the admin can hand it over. It is never stored in clear.
 async function createUser(actor, b, opts, action = 'add') {
-  const f = clean(b);
+  const f = clean(b, opts.departments);
   if (await userIdTaken(f.userId)) throw new UserError(`User ID ${f.userId} already has an account.`);
   const tempPassword = auth.generateTempPassword(f.userId);
   let id;
@@ -123,9 +168,10 @@ async function createUser(actor, b, opts, action = 'add') {
     if (err.code === 'ER_DUP_ENTRY') throw new UserError(`User ID ${f.userId} already has an account.`);
     throw err;
   }
-  await audit(actor, action, f.userId, `${f.name}; role ${f.role}${f.department ? '; ' + f.department : ''}${f.email ? '; ' + f.email : ''}`);
+  if (f.departments.length) await setHandles(id, f.departments);
+  await audit(actor, action, f.userId, `${f.name}; role ${f.role}${f.departments.length ? ' (' + handlesLabel(f.departments, opts.departments) + ')' : ''}${f.department ? '; ' + f.department : ''}${f.email ? '; ' + f.email : ''}`);
   const emailed = f.email ? await accountEmail(opts, f, tempPassword, 'An account has been created for you on the IPEC HelpDesk Ticketing System.') : false;
-  return { user: toUser(await getUser(id)), emailed, tempPassword: emailed ? undefined : tempPassword };
+  return { user: await fullUser(id), emailed, tempPassword: emailed ? undefined : tempPassword };
 }
 
 // Many accounts at once (rows from a CSV file). Each row succeeds or fails on its own.
@@ -148,7 +194,7 @@ async function importUsers(actor, rows, opts) {
 
 async function updateUser(actor, id, b, opts) {
   const u = await getUser(id);
-  const f = clean(b);
+  const f = clean(b, opts.departments);
   if (f.userId !== u.user_id && await userIdTaken(f.userId, u.id)) throw new UserError(`User ID ${f.userId} already has an account.`);
   if (u.role === 'admin' && f.role !== 'admin') {
     notSelf(actor, u, 'remove admin rights from');
@@ -158,7 +204,10 @@ async function updateUser(actor, id, b, opts) {
   const note = (label, a, c) => { if (a !== c) changes.push(`${label}: ${a || '(blank)'} → ${c || '(blank)'}`); };
   note('User ID', u.user_id, f.userId); note('Name', u.full_name, f.name); note('Email', u.email, f.email);
   note('Department', u.department, f.department); note('Role', u.role, f.role);
-  if (!changes.length) return { user: toUser(u), changed: false };
+  const oldHandles = await handlesOf(u.id);
+  const handlesChanged = oldHandles.join() !== f.departments.join();
+  note('Handles', handlesLabel(oldHandles, opts.departments), handlesLabel(f.departments, opts.departments));
+  if (!changes.length) return { user: await fullUser(u.id), changed: false };
 
   try {
     await pool().query('UPDATE users SET user_id = ?, full_name = ?, email = ?, department = ?, role = ?, updated_at = ? WHERE id = ?',
@@ -167,6 +216,7 @@ async function updateUser(actor, id, b, opts) {
     if (err.code === 'ER_DUP_ENTRY') throw new UserError(`User ID ${f.userId} already has an account.`);
     throw err;
   }
+  if (handlesChanged) await setHandles(u.id, f.departments);
   // A new User ID or role takes effect at the next sign-in
   const signOut = f.userId !== u.user_id || f.role !== u.role;
   if (signOut) await pool().query('DELETE FROM sessions WHERE user_ref = ?', [u.id]);
@@ -183,7 +233,7 @@ async function updateUser(actor, id, b, opts) {
         <p><a href="${esc(opts.appUrl)}/login">${esc(opts.appUrl)}/login</a></p></div>`,
     });
   }
-  return { user: toUser(await getUser(u.id)), changed: true, signedOut: signOut };
+  return { user: await fullUser(u.id), changed: true, signedOut: signOut };
 }
 
 async function resetPassword(actor, id, opts) {
@@ -194,12 +244,12 @@ async function resetPassword(actor, id, opts) {
   await audit(actor, 'reset-password', u.user_id, `new temporary password, valid ${opts.tempDays} days`);
   const pub = { userId: u.user_id, name: u.full_name, email: u.email };
   const emailed = u.email ? await accountEmail(opts, pub, tempPassword, 'The HelpDesk admin has reset your password.') : false;
-  return { user: toUser(await getUser(u.id)), emailed, tempPassword: emailed ? undefined : tempPassword };
+  return { user: await fullUser(u.id), emailed, tempPassword: emailed ? undefined : tempPassword };
 }
 
 async function setActive(actor, id, active) {
   const u = await getUser(id);
-  if (!!u.is_active === active) return { user: toUser(u) };
+  if (!!u.is_active === active) return { user: await fullUser(u.id) };
   if (!active) {
     notSelf(actor, u, 'disable');
     await keepOneAdmin(u);
@@ -207,14 +257,14 @@ async function setActive(actor, id, active) {
   await pool().query('UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?', [active ? 1 : 0, new Date(), u.id]);
   if (!active) await pool().query('DELETE FROM sessions WHERE user_ref = ?', [u.id]); // signed out at once
   await audit(actor, active ? 'enable' : 'disable', u.user_id, u.full_name);
-  return { user: toUser(await getUser(u.id)) };
+  return { user: await fullUser(u.id) };
 }
 
 async function unlock(actor, id) {
   const u = await getUser(id);
   await pool().query('UPDATE users SET failed_logins = 0, locked_until = NULL, updated_at = ? WHERE id = ?', [new Date(), u.id]);
   await audit(actor, 'unlock', u.user_id, u.full_name);
-  return { user: toUser(await getUser(u.id)) };
+  return { user: await fullUser(u.id) };
 }
 
 // Permanent delete: only for an account that has never raised a ticket

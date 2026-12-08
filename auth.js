@@ -188,7 +188,7 @@ async function addUser({ userId, name, email = '', department = '', role = 'user
   const [res] = await pool().query(
     `INSERT INTO users (user_id, full_name, email, department, role, password_hash, must_change, temp_expires_at, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-    [userId, name, email, department, role === 'admin' ? 'admin' : 'user', hashPassword(password), addMinutes(t, tempDays * 1440), t, t]);
+    [userId, name, email, department, ['admin', 'staff'].includes(role) ? role : 'user', hashPassword(password), addMinutes(t, tempDays * 1440), t, t]);
   return res.insertId;
 }
 
