@@ -100,6 +100,38 @@ The login tables (`users`, `sessions`, `password_resets`, `user_audit`) are crea
 
 **Forgot the MySQL root password?** It cannot be recovered, only reset: run `Reset-MySQL-Root.ps1` (asks for administrator rights and the new password, typed hidden). No data is changed; MySQL restarts once.
 
+## Facility Booking (seminar and conference halls)
+
+Everyone who is signed in can open **Book Facility** in the blue account bar (address `/facilities`).
+
+- **Calendar:** a week view of all halls, one colour per hall, with a red line for "now". It shows who booked what, and when. Bookings with a dashed border are **waiting for approval**: the slot is held for that person. Use ‹ / This week / › to move between weeks, and the drop-down to show one hall.
+- **Book a facility:** click an empty time in the calendar, or **+ Book a facility**. Choose the hall, date, start and end time (15-minute steps), purpose, expected people, contact phone and requirements (projector, microphone / sound, video conferencing, AC, refreshments, seating arrangement).
+  - The form checks the slot as you type. If it is taken it says by what, and offers the free times that day as buttons.
+  - It warns when more people are expected than the hall seats.
+  - Two people can never get the same slot: the check is repeated inside a database transaction when the request is saved.
+- **My bookings:** the person's own bookings with their status (waiting for approval, approved, rejected with the reason, cancelled). Upcoming ones can be cancelled, which frees the slot; rejected or cancelled ones can be booked again.
+- **Emails:** the person booking gets "request received", then "approved" or "not approved" (with the reason). Admins are emailed about each new request. Halls that need no approval send "booking confirmed" at once.
+
+**Admins** also get:
+
+| Feature | What it does |
+|---|---|
+| **Booking requests waiting for approval** | A yellow panel at the top. Each request shows the hall, time, purpose, people and requirements, who booked it, and whether it fits the hall's seats. **Approve** or **Reject** (with an optional reason, emailed). The **Book Facility** button on the tickets page shows "N to approve". |
+| **Cancel any booking** | With a reason, which is emailed to the person (for example, the hall is needed for an exam). |
+| **Manage facilities** | Add or edit halls: name, block, room, seats, equipment, notes for people booking, whether bookings need approval, and whether the hall can be booked at all (hide it during repairs). |
+
+Rules: bookings only between the booking hours, not in the past, and at most 60 days ahead. Three sample halls (Seminar Hall, Conference Hall, Auditorium) were added to start with: edit them with **Manage facilities**.
+
+Settings (optional) in config.json, section `"booking"`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false` stops new bookings |
+| `openTime` / `closeTime` | `"08:00"` / `"18:00"` | Booking hours (24-hour clock) |
+| `maxDaysAhead` | `60` | How far ahead people can book |
+
+The tables `facilities` and `bookings` are created by `facilities.sql` (already applied here).
+
 ## Running it
 
 ```
@@ -127,6 +159,7 @@ Edit **config.json**:
 | `emailEmployeeOnStatusChange` | `true` emails the employee when their ticket's status changes |
 | `tempPasswordDays` | Optional: how many days a temporary password works (default 7) |
 | `signup` | Optional: sign-up settings (see "Sign-up for new users") |
+| `booking` | Optional: Facility Booking hours and how far ahead (see "Facility Booking") |
 
 ## Switching on real email
 
@@ -149,6 +182,8 @@ All tickets are stored in the MySQL database `helpdesk`:
 | `users`, `sessions`, `password_resets` | Accounts (including when a temporary password expires), sign-ins and reset links (see auth.sql) |
 | `user_audit` | Change log of the Manage Users screen: time, admin, action, User ID, details |
 | `signup_requests` | Sign-up requests from the login page: details, password hash, status (unverified / pending / approved / rejected), code hash and expiry, who decided and why |
+| `facilities` | Halls that can be booked: name, block, room, seats, equipment, notes, needs approval, bookable |
+| `bookings` | Hall bookings: hall, start and end (local time), purpose, people, requirements, phone, booked by, status (pending / approved / rejected / cancelled), who decided and why |
 
 **Relation between users and tickets:** `tickets.created_by` is a foreign key to `users.id` (`fk_ticket_user`, one user → many tickets). If an account is deleted, its tickets are kept and `created_by` becomes empty (ON DELETE SET NULL); only an admin then sees them. Tickets raised before sign-in existed were linked by matching their Employee ID to a User ID; those with no matching account are visible to admins only.
 
@@ -170,6 +205,9 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | `users-admin.js` | Manage Users logic: add, import, edit, reset, disable/enable, unlock, delete, change log |
 | `user-admin.sql` | Adds temporary-password expiry and the `user_audit` table (already applied here) |
 | `signup.js` | Sign-up for new users: form checks, emailed code, admin approve / reject, sign-in hints |
+| `bookings.js` | Facility Booking: calendar data, clash check and free times, approve / reject / cancel, halls, emails |
+| `facilities.sql` | Adds the `facilities` and `bookings` tables and three sample halls (already applied here) |
+| `public/facilities.html` | The Facility Booking page |
 | `signup.sql` | Adds the `signup_requests` table (already applied here) |
 | `Reset-MySQL-Root.ps1` | Resets a forgotten MySQL root password |
 | `manage-users.js`, `Add-Helpdesk-User.ps1` | Command-line: add, list, disable and enable accounts |

@@ -110,6 +110,9 @@
     <a class="ub-btn ub-main" href="/">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
       Back to Tickets</a>
+    <a class="ub-btn" href="/facilities">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M3 11h18"/><path d="M9 16l2 2 4-4"/></svg>
+      Book Facility</a>
     <a class="ub-btn" href="/change-password">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18 5l2 2"/></svg>
       Change Password</a>
@@ -325,7 +328,7 @@ function render() {
     const self = u.userId === ME.userId;
     const btn = (act, label, cls = '') => `<button type="button" class="${cls}" data-act="${act}" data-id="${u.id}">${label}</button>`;
     return `<tr class="${u.active ? '' : 'off'}">
-      <td class="uid">${esc(u.userId)}${self ? '<small>(you)</small>' : ''}</td>
+      <td class="uid">${esc(u.userId)}</td>
       <td>${esc(u.name)}</td>
       <td>${esc(u.department)}</td>
       <td>${esc(u.email) || '<small>no email</small>'}</td>

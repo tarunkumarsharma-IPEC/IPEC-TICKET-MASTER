@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Facility Booking - IPEC HelpDesk Ticketing System</title>
+<style>
+  :root{ --bg:#f3f4f1; --panel:#fff; --ink:#1d2321; --muted:#66706b; --line:#dfe3df; --blue:#01458e; --blue-dark:#003670;
+         --ok:#15803d; --ok-bg:#e5f4ea; --warn:#b45309; --warn-bg:#fdf1e3; --err:#b91c1c; --err-bg:#fde8e8; --grey-bg:#eeedeb; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  header img{height:64px;width:auto;max-width:100%;display:block}
+  .userbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#01458e;color:#fff;padding:7px 20px}
+  .ub-user{display:flex;align-items:center;gap:10px;min-width:0;font-size:14px}
+  .avatar{width:30px;height:30px;border-radius:50%;background:#fff;color:#01458e;display:grid;place-items:center;font-weight:700;font-size:12.5px;flex:none}
+  .ub-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+  .ub-id{opacity:.8;font-size:12.5px;white-space:nowrap}
+  .ub-role{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;background:#ffd166;color:#4a3500;border-radius:999px;padding:2px 8px}
+  .ub-role[hidden],.ub-btn[hidden]{display:none}
+  .ub-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .ub-btn{display:inline-flex;align-items:center;gap:7px;font:600 13.5px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+          color:#fff;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.75);border-radius:8px;padding:6px 14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+  .ub-btn:hover{background:rgba(255,255,255,.2);border-color:#fff;color:#fff;text-decoration:none}
+  .ub-btn:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+  .ub-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ub-btn.ub-main{background:#fff;color:#01458e;border-color:#fff}
+  .ub-btn.ub-main:hover{background:#e8f0fb;color:#01458e}
+  @media (max-width:900px){ .userbar{padding:8px 12px} .ub-actions{margin-left:0;width:100%} .ub-btn{flex:1;justify-content:center} }
+  a{color:var(--blue);font-weight:600;text-decoration:none} a:hover{text-decoration:underline}
+  button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px}
+  button:hover{border-color:var(--blue);color:var(--blue)}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600} button.primary:hover{background:var(--blue-dark);color:#fff}
+  button.danger{background:var(--err);border-color:var(--err);color:#fff;font-weight:600} button.danger:hover{background:#991b1b;color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600} button.ok:hover{background:#166534;color:#fff}
+  button:disabled{opacity:.55;cursor:wait}
+  main{max-width:1400px;margin:0 auto;padding:16px 20px 30px}
+  .titlebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  h1{font-size:19px;margin:0;color:var(--blue)}
+  h2{font-size:15.5px;margin:0}
+  .titlebar .count{color:var(--muted);font-size:13px}
+  .titlebar .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .section{margin-bottom:16px}
+  .section > .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .requests{background:#fffbea;border:1.5px solid #f2c94c;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+  .requests h2{color:#7a5200;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .pill{background:#b45309;color:#fff;border-radius:999px;font-size:12px;padding:1px 9px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbf9;white-space:nowrap}
+  td small{color:var(--muted);display:block;font-size:12px}
+  td.actions{white-space:nowrap;text-align:right}
+  td.actions button{padding:3px 9px;font-size:12.5px;margin-left:4px}
+  .b{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
+  .b-ok{background:var(--ok-bg);color:var(--ok)} .b-warn{background:var(--warn-bg);color:var(--warn)}
+  .b-err{background:var(--err-bg);color:var(--err)} .b-grey{background:var(--grey-bg);color:#57534e}
+  .empty{color:var(--muted);text-align:center;padding:26px 10px}
+  /* Week calendar */
+  .calbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .calbar .week{font-weight:600;font-size:14.5px;margin:0 6px}
+  .legend{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .chip{font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;border:1px solid transparent}
+  .calwrap{overflow-x:auto;overflow-y:hidden}
+  .cal{display:grid;grid-template-columns:58px repeat(7,minmax(110px,1fr));min-width:850px}
+  .cal .dh{position:sticky;top:0;background:#fafbf9;border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 4px;text-align:center;font-size:12.5px;font-weight:600}
+  .cal .dh.today{background:#e8f0fb;color:var(--blue)}
+  .cal .dh small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+  .times{position:relative}
+  .times span{position:absolute;right:6px;font-size:11.5px;color:var(--muted);transform:translateY(-50%)}
+  .day{position:relative;border-left:1px solid var(--line);cursor:copy}
+  .day.past{background:repeating-linear-gradient(135deg,#fafaf8 0 6px,#f3f3f0 6px 12px);cursor:default}
+  .day .hl{position:absolute;left:0;right:0;border-top:1px solid #eef0ee}
+  .ev{position:absolute;border-radius:6px;padding:3px 6px;font-size:11.5px;line-height:1.3;overflow:hidden;cursor:pointer;border-left:4px solid;text-align:left}
+  .ev b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev.pending{border-style:dashed;border-width:1.5px 1.5px 1.5px 4px;opacity:.9}
+  .ev:focus-visible{outline:2px solid var(--blue)}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0}
+  /* Dialogs and forms */
+  dialog{border:0;border-radius:12px;padding:0;width:min(620px,94vw);box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  dialog.wide{width:min(900px,96vw)}
+  dialog::backdrop{background:rgba(20,28,40,.45)}
+  .dh2{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+  .dh2 h2{color:var(--blue)}
+  .dh2 .x{margin-left:auto;border:0;font-size:20px;line-height:1;padding:2px 8px;color:var(--muted)}
+  .db{padding:14px 20px;max-height:72vh;overflow:auto}
+  .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 14px}
+  .grid .full{grid-column:1/-1}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 3px;font-weight:600}
+  input,select,textarea{font:inherit;padding:7px 10px;border:1px solid #c9cfc9;border-radius:7px;background:#fff;color:var(--ink);width:100%}
+  textarea{resize:vertical;min-height:64px}
+  .req{color:var(--err)}
+  .checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px}
+  .checks label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;color:var(--ink);font-size:13.5px}
+  .checks input{width:auto}
+  .msg{display:none;margin-top:10px;padding:8px 12px;border-radius:8px;font-size:13px}
+  .msg.err{display:block;background:var(--err-bg);color:var(--err)} .msg.ok{display:block;background:var(--ok-bg);color:var(--ok)}
+  .msg.warn{display:block;background:var(--warn-bg);color:var(--warn)}
+  .slot{margin-top:10px;border-radius:8px;padding:8px 12px;font-size:13px;display:none}
+  .slot.free{display:block;background:var(--ok-bg);color:var(--ok)}
+  .slot.clash{display:block;background:var(--err-bg);color:var(--err)}
+  .slot button{padding:2px 9px;font-size:12.5px;margin:4px 6px 0 0;border-color:currentColor;color:inherit;background:#fff}
+  .cap{display:none;margin-top:8px;border-radius:8px;padding:6px 12px;font-size:12.5px;background:var(--warn-bg);color:var(--warn)}
+  dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:0}
+  dt{color:var(--muted);font-size:13px} dd{margin:0}
+  .flash{position:sticky;top:8px;z-index:5}
+  @media (max-width:700px){ main{padding:12px} dl{grid-template-columns:1fr} th:nth-child(3),td:nth-child(3){display:none} }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" style="line-height:0;display:inline-block"><img src="/ipec-banner.png" alt="Inderprastha Engineering College, Ghaziabad" width="670" height="67"></a>
+</header>
+<nav class="userbar" aria-label="Your account">
+  <div class="ub-user">
+    <span class="avatar" id="me-initials" aria-hidden="true"></span>
+    <span class="ub-name" id="me"></span>
+    <span class="ub-id" id="me-id"></span>
+    <span class="ub-role" id="me-role" hidden>Admin</span>
+  </div>
+  <div class="ub-actions">
+    <a class="ub-btn ub-main" href="/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+      Back to Tickets</a>
+    <a class="ub-btn" href="/admin/users" id="manage-users" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>
+      Manage Users</a>
+    <a class="ub-btn" href="/change-password">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18 5l2 2"/></svg>
+      Change Password</a>
+    <button type="button" class="ub-btn" id="logout">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>
+      Logout</button>
+  </div>
+</nav>
+
+<main>
+  <div class="titlebar">
+    <h1>Facility Booking</h1>
+    <span class="count" id="hours"></span>
+    <div class="acts">
+      <button type="button" class="primary" id="btn-book">+ Book a facility</button>
+      <button type="button" id="btn-facilities" hidden>Manage facilities</button>
+    </div>
+  </div>
+  <div id="flash" class="flash"></div>
+
+  <section class="requests" id="requests" hidden aria-labelledby="rq-title">
+    <h2 id="rq-title">Booking requests waiting for approval <span class="pill" id="rq-count"></span></h2>
+    <div class="panel" style="overflow:auto">
+      <table>
+        <thead><tr><th>Facility and time</th><th>Purpose</th><th>Booked by</th><th>Check</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="rq-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel section" aria-labelledby="cal-title">
+    <div class="head calbar">
+      <h2 id="cal-title" class="sr" style="position:absolute;left:-9999px">Facility calendar</h2>
+      <button type="button" id="prev" aria-label="Previous week">&#8249;</button>
+      <button type="button" id="today">This week</button>
+      <button type="button" id="next" aria-label="Next week">&#8250;</button>
+      <span class="week" id="week"></span>
+      <select id="ffilter" aria-label="Show facility" style="width:auto"><option value="">All facilities</option></select>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="calwrap"><div class="cal" id="cal"></div></div>
+    <p class="hint" style="padding:0 14px 10px">Click an empty time to book it. Dashed bookings are waiting for approval; the slot is held for that person.</p>
+  </section>
+
+  <section class="panel section" aria-labelledby="my-title">
+    <div class="head"><h2 id="my-title">My bookings</h2></div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>Facility and time</th><th>Purpose</th><th>Requirements</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="my-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- Book a facility -->
+<dialog id="dlg-book" aria-labelledby="bk-title">
+  <form id="f-book" novalidate>
+    <div class="dh2"><h2 id="bk-title">Book a facility</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+    <div class="db">
+      <div class="grid">
+        <div class="full"><label for="bk-facility">Facility <span class="req">*</span></label><select id="bk-facility" name="facilityId" required></select>
+          <p class="hint" id="bk-fac-info" style="margin:4px 0 0"></p></div>
+        <div><label for="bk-date">Date <span class="req">*</span></label><input id="bk-date" name="date" type="date" required></div>
+        <div><label for="bk-start">From <span class="req">*</span></label><select id="bk-start" name="start" required></select></div>
+        <div><label for="bk-end">To <span class="req">*</span></label><select id="bk-end" name="end" required></select></div>
+      </div>
+      <div class="slot" id="bk-slot" role="status"></div>
+      <div class="grid">
+        <div class="full"><label for="bk-title-in">Purpose / meeting title <span class="req">*</span></label><input id="bk-title-in" name="title" maxlength="200" placeholder="Department faculty meeting" required></div>
+        <div><label for="bk-people">Expected people <span class="req">*</span></label><input id="bk-people" name="attendees" type="number" min="1" max="5000" required></div>
+        <div><label for="bk-phone">Contact phone</label><input id="bk-phone" name="phone" maxlength="30" placeholder="98xxxxxxxx or ext. 123"></div>
+      </div>
+      <div class="cap" id="bk-cap"></div>
+      <label>Requirements</label>
+      <div class="checks" id="bk-reqs"></div>
+      <div class="msg" id="bk-msg" role="alert"></div>
+    </div>
+    <div class="df"><button type="button" data-close>Cancel</button><button type="submit" class="primary" id="bk-save">Send request</button></div>
+  </form>
+</dialog>
+
+<!-- Booking details -->
+<dialog id="dlg-detail" aria-labelledby="dt-title">
+  <div class="dh2"><h2 id="dt-title">Booking</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="db"><dl id="dt-body"></dl><div class="msg" id="dt-msg" role="alert"></div></div>
+  <div class="df" id="dt-foot"></div>
+</dialog>
+
+<!-- Reason (reject / cancel) -->
+<dialog id="dlg-reason" aria-labelledby="rs-title">
+  <form id="f-reason" novalidate>
+    <div class="dh2"><h2 id="rs-title"></h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+    <div class="db">
+      <p id="rs-text" style="margin:0"></p>
+      <label for="rs-reason" id="rs-label">Reason (optional, emailed to the person)</label>
+      <textarea id="rs-reason" maxlength="500"></textarea>
+      <div class="msg" id="rs-msg" role="alert"></div>
+    </div>
+    <div class="df"><button type="button" data-close>Back</button><button type="submit" class="danger" id="rs-ok"></button></div>
+  </form>
+</dialog>
+
+<!-- Manage facilities (admin) -->
+<dialog id="dlg-fac" class="wide" aria-labelledby="fc-title">
+  <div class="dh2"><h2 id="fc-title">Manage facilities</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
+  <div class="db">
+    <table>
+      <thead><tr><th>Facility</th><th>Block / room</th><th>Seats</th><th>Equipment</th><th>Approval</th><th>Status</th><th></th></tr></thead>
+      <tbody id="fc-rows"></tbody>
+    </table>
+    <form id="f-fac" novalidate style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px">
+      <h2 id="fe-title" style="margin:8px 0 0;color:var(--blue)">Add a facility</h2>
+      <div class="grid">
+        <div><label for="fe-name">Name <span class="req">*</span></label><input id="fe-name" name="name" maxlength="100" placeholder="Seminar Hall 2"></div>
+        <div><label for="fe-block">Block</label><input id="fe-block" name="block" maxlength="20" placeholder="A"></div>
+        <div><label for="fe-room">Room</label><input id="fe-room" name="room" maxlength="30" placeholder="A-101"></div>
+        <div><label for="fe-cap">Seats</label><input id="fe-cap" name="capacity" type="number" min="0" placeholder="120"></div>
+        <div class="full"><label for="fe-eq">Equipment</label><input id="fe-eq" name="equipment" maxlength="500" placeholder="Projector, Sound system, AC"></div>
+        <div class="full"><label for="fe-notes">Notes for people booking</label><input id="fe-notes" name="notes" maxlength="500" placeholder="Keys with the Estate Office"></div>
+      </div>
+      <div class="checks" style="margin-top:10px">
+        <label><input type="checkbox" id="fe-appr" checked> Bookings need admin approval</label>
+        <label><input type="checkbox" id="fe-active" checked> Can be booked</label>
+      </div>
+      <div class="msg" id="fe-msg" role="alert"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" id="fe-new" hidden>Add a new one instead</button><button type="submit" class="primary" id="fe-save">Add facility</button></div>
+    </form>
+  </div>
+  <div class="df"><button type="button" class="primary" data-close>Close</button></div>
+</dialog>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const toHHMM = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+const t12 = (t) => { const m = toMin(t), h = Math.floor(m / 60); return `${h % 12 || 12}:${pad(m % 60)} ${h < 12 ? 'am' : 'pm'}`; };
+const dayLabel = (s, opt = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(`${s}T12:00:00`).toLocaleDateString('en-IN', opt);
+const COLORS = [['#eeedfe', '#3c3489', '#534ab7'], ['#e1f5ee', '#085041', '#0f6e56'], ['#faece7', '#712b13', '#993c1d'],
+  ['#fbeaf0', '#72243e', '#993556'], ['#e6f1fb', '#0c447c', '#185fa5'], ['#eaf3de', '#27500a', '#3b6d11'], ['#faeeda', '#633806', '#854f0b']];
+const HOUR = 48; // pixels per hour in the calendar
+let ME = null, SET = null, FACS = [], WEEK = null, EVENTS = [];
+
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, headers: method !== 'GET' ? { 'Content-Type': 'application/json' } : {}, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+  let data = null; try { data = await r.json(); } catch {}
+  if (r.status === 401) { location.href = '/login?next=/facilities'; throw new Error('Please sign in again.'); }
+  if (r.status === 403 && /change your password/i.test(data?.error || '')) { location.href = '/change-password'; throw new Error(data.error); }
+  if (!r.ok) { const e = new Error(data?.error || 'Something went wrong. Please try again.'); e.data = data; throw e; }
+  return data;
+}
+function showMsg(el, text, kind = 'err') { el.textContent = text; el.className = 'msg ' + kind; }
+function clearMsg(el) { el.textContent = ''; el.className = 'msg'; }
+function flash(text) {
+  const n = document.createElement('div'); n.className = 'msg ok'; n.style.display = 'block'; n.style.margin = '0 0 12px'; n.setAttribute('role', 'status'); n.textContent = text;
+  $('#flash').append(n); setTimeout(() => n.remove(), 5000);
+}
+document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) d.close(); }));
+const colorOf = (facilityId) => COLORS[Math.max(0, FACS.findIndex((f) => f.id === facilityId)) % COLORS.length];
+const statusBadge = (s) => ({ pending: '<span class="b b-warn">Waiting for approval</span>', approved: '<span class="b b-ok">Approved</span>',
+  rejected: '<span class="b b-err">Rejected</span>', cancelled: '<span class="b b-grey">Cancelled</span>' }[s] || esc(s));
+const facLabel = (f) => `${f.name}${f.capacity ? ` (${f.capacity} seats)` : ''}`;
+const facPlace = (f) => [f.block && `Block ${f.block}`, f.room && `Room ${f.room}`].filter(Boolean).join(', ');
+
+// ---------- Calendar ----------
+function monday(d) { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function weekDays() { return Array.from({ length: 7 }, (_, i) => { const d = new Date(WEEK); d.setDate(d.getDate() + i); return ymd(d); }); }
+
+async function loadWeek() {
+  const days = weekDays();
+  $('#week').textContent = `${dayLabel(days[0], { day: 'numeric', month: 'short' })} – ${dayLabel(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  try { EVENTS = await api(`/api/bookings?from=${days[0]}&to=${days[6]}`); } catch (err) { EVENTS = []; flashErr(err.message); }
+  renderCal();
+}
+function flashErr(t) { const n = document.createElement('div'); n.className = 'msg err'; n.style.margin = '0 0 12px'; n.textContent = t; $('#flash').append(n); setTimeout(() => n.remove(), 6000); }
+
+function renderCal() {
+  const days = weekDays(), open = toMin(SET.openTime), close = toMin(SET.closeTime), hours = (close - open) / 60;
+  const filter = Number($('#ffilter').value) || 0, today = ymd(new Date()), nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const h = hours * HOUR;
+  let html = '<div class="dh"></div>' + days.map((d) => `<div class="dh${d === today ? ' today' : ''}">${esc(dayLabel(d, { weekday: 'short' }))}<small>${esc(dayLabel(d, { day: 'numeric', month: 'short' }))}</small></div>`).join('');
+  html += `<div class="times" style="height:${h}px">${Array.from({ length: Math.floor(hours) + 1 }, (_, i) => `<span style="top:${i * HOUR}px">${i === 0 ? '' : esc(t12(toHHMM(open + i * 60)))}</span>`).join('')}</div>`;
+  for (const d of days) {
+    const past = d < today;
+    const evs = EVENTS.filter((e) => e.date === d && (!filter || e.facilityId === filter)).sort((a, b) => a.start.localeCompare(b.start));
+    // side-by-side lanes for bookings that overlap in time (different halls)
+    const lanes = [];
+    for (const e of evs) { let i = lanes.findIndex((end) => end <= e.start); if (i < 0) { i = lanes.length; lanes.push(''); } lanes[i] = e.end; e._lane = i; }
+    const n = Math.max(1, lanes.length);
+    html += `<div class="day${past ? ' past' : ''}" data-day="${d}" style="height:${h}px">` +
+      Array.from({ length: Math.floor(hours) }, (_, i) => `<div class="hl" style="top:${(i + 1) * HOUR}px"></div>`).join('') +
+      (d === today && nowMin > open && nowMin < close ? `<div class="hl" style="top:${(nowMin - open) / 60 * HOUR}px;border-top:2px solid #e24b4a"></div>` : '') +
+      evs.map((e) => {
+        const [bg, fg, bd] = colorOf(e.facilityId);
+        const top = (toMin(e.start) - open) / 60 * HOUR, ht = Math.max(20, (toMin(e.end) - toMin(e.start)) / 60 * HOUR - 2);
+        return `<button type="button" class="ev ${e.status}" data-id="${e.id}" style="top:${top}px;height:${ht}px;left:calc(${e._lane * 100 / n}% + 2px);width:calc(${100 / n}% - 4px);background:${bg};color:${fg};border-color:${bd}"
+          title="${esc(`${e.facility}: ${t12(e.start)}–${t12(e.end)} · ${e.title} · ${e.bookedBy}${e.status === 'pending' ? ' (waiting for approval)' : ''}`)}">
+          <b>${esc(t12(e.start))} ${esc(e.facility)}</b><span>${esc(e.title)}</span><span>${esc(e.department || e.bookedBy)}${e.status === 'pending' ? ' · pending' : ''}</span></button>`;
+      }).join('') + '</div>';
+  }
+  $('#cal').innerHTML = html;
+}
+$('#cal').addEventListener('click', (e) => {
+  const ev = e.target.closest('.ev');
+  if (ev) return showDetail(EVENTS.find((x) => x.id === Number(ev.dataset.id)));
+  const day = e.target.closest('.day');
+  if (!day || day.classList.contains('past')) return;
+  const y = e.clientY - day.getBoundingClientRect().top;
+  const start = toMin(SET.openTime) + Math.floor(y / HOUR * 2) * 30; // to the half hour
+  openBook({ date: day.dataset.day, start: toHHMM(start), facilityId: Number($('#ffilter').value) || undefined });
+});
+$('#prev').addEventListener('click', () => { WEEK.setDate(WEEK.getDate() - 7); loadWeek(); });
+$('#next').addEventListener('click', () => { WEEK.setDate(WEEK.getDate() + 7); loadWeek(); });
+$('#today').addEventListener('click', () => { WEEK = monday(new Date()); loadWeek(); });
+$('#ffilter').addEventListener('change', renderCal);
+
+// ---------- Booking details ----------
+function showDetail(b) {
+  if (!b) return;
+  $('#dt-title').textContent = b.title;
+  const f = FACS.find((x) => x.id === b.facilityId) || {};
+  const rows = [['Facility', `${b.facility}${facPlace(f) ? ' · ' + facPlace(f) : ''}`], ['Date', dayLabel(b.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })],
+    ['Time', `${t12(b.start)} – ${t12(b.end)}`], ['Status', null], ['Booked by', `${b.bookedBy}${b.department ? ' (' + b.department + ')' : ''}`],
+    ['People', `${b.attendees}${b.capacity && b.attendees > b.capacity ? ` (hall seats ${b.capacity})` : ''}`], ['Requirements', b.requirements.join(', ') || '-']];
+  if (b.phone !== undefined) rows.push(['Contact', [b.phone, b.email].filter(Boolean).join(' · ') || '-']);
+  if (b.reason) rows.push(['Reason', b.reason]);
+  $('#dt-body').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === 'Status' ? statusBadge(b.status) : esc(v)}</dd>`).join('');
+  clearMsg($('#dt-msg'));
+  const canCancel = (b.mine || ME.role === 'admin') && ['pending', 'approved'].includes(b.status) && `${b.date} ${b.end}` > `${ymd(new Date())} ${toHHMM(new Date().getHours() * 60 + new Date().getMinutes())}`;
+  $('#dt-foot').innerHTML = (ME.role === 'admin' && b.status === 'pending' ? '<button type="button" class="ok" id="dt-approve">Approve</button><button type="button" id="dt-reject">Reject</button>' : '') +
+    (canCancel ? '<button type="button" class="danger" id="dt-cancel">Cancel booking</button>' : '') + '<button type="button" class="primary" data-close>Close</button>';
+  $('#dt-approve')?.addEventListener('click', () => approve(b, $('#dt-msg')));
+  $('#dt-reject')?.addEventListener('click', () => { $('#dlg-detail').close(); askReason('reject', b); });
+  $('#dt-cancel')?.addEventListener('click', () => { $('#dlg-detail').close(); askReason('cancel', b); });
+  $('#dlg-detail').showModal();
+}
+
+// ---------- Book a facility ----------
+function timeOptions(sel, from, to, value) {
+  const opts = [];
+  for (let m = from; m <= to; m += 15) opts.push(`<option value="${toHHMM(m)}"${toHHMM(m) === value ? ' selected' : ''}>${t12(toHHMM(m))}</option>`);
+  sel.innerHTML = opts.join('');
+}
+function fillTimes(start, end) {
+  const open = toMin(SET.openTime), close = toMin(SET.closeTime);
+  timeOptions($('#bk-start'), open, close - 15, start);
+  const s = toMin($('#bk-start').value);
+  const wantEnd = end || toHHMM(Math.min(close, s + 60));
+  timeOptions($('#bk-end'), s + 15, close, toMin(wantEnd) > s ? wantEnd : toHHMM(Math.min(close, s + 60)));
+}
+function openBook(pre = {}) {
+  const f = $('#f-book'); f.reset(); clearMsg($('#bk-msg')); $('#bk-slot').className = 'slot'; $('#bk-cap').style.display = 'none';
+  const active = FACS.filter((x) => x.active);
+  if (!active.length) return flashErr('No facilities can be booked yet. An admin can add them with "Manage facilities".');
+  $('#bk-facility').innerHTML = active.map((x) => `<option value="${x.id}">${esc(facLabel(x))}</option>`).join('');
+  if (pre.facilityId) $('#bk-facility').value = pre.facilityId;
+  const today = new Date(), last = new Date(); last.setDate(last.getDate() + SET.maxDaysAhead);
+  $('#bk-date').min = ymd(today); $('#bk-date').max = ymd(last);
+  $('#bk-date').value = pre.date && pre.date >= ymd(today) ? pre.date : ymd(today);
+  let start = pre.start;
+  if (!start) { const n = today.getHours() * 60 + today.getMinutes(); start = toHHMM(Math.max(toMin(SET.openTime), Math.ceil((n + 1) / 30) * 30)); }
+  if (toMin(start) > toMin(SET.closeTime) - 15) start = SET.openTime;
+  fillTimes(start);
+  $('#bk-reqs').innerHTML = SET.requirements.map((r, i) => `<label><input type="checkbox" name="req" value="${esc(r)}" id="rq${i}"> ${esc(r)}</label>`).join('');
+  facInfo(); $('#dlg-book').showModal(); checkSlot();
+  $('#bk-title-in').focus();
+}
+function facInfo() {
+  const f = FACS.find((x) => x.id === Number($('#bk-facility').value)); if (!f) return;
+  $('#bk-fac-info').textContent = [facPlace(f), f.equipment && `Has: ${f.equipment}`, f.notes, f.needsApproval ? 'Needs admin approval' : 'Confirmed at once'].filter(Boolean).join(' · ');
+}
+function formBody() {
+  const f = $('#f-book');
+  return { facilityId: Number(f.elements.facilityId.value), date: f.elements.date.value, start: f.elements.start.value, end: f.elements.end.value,
+    title: f.elements.title.value.trim(), attendees: Number(f.elements.attendees.value || 0), phone: f.elements.phone.value.trim(),
+    requirements: [...f.querySelectorAll('input[name=req]:checked')].map((x) => x.value) };
+}
+function showSlot(r) {
+  const s = $('#bk-slot');
+  if (r.ok) { s.className = 'slot free'; s.textContent = 'This time is free.'; }
+  else {
+    s.className = 'slot clash';
+    s.innerHTML = `<b>Not free:</b> ${r.clashes.map((c) => `${esc(t12(c.start))} – ${esc(t12(c.end))} "${esc(c.title)}" (${esc(c.department || c.bookedBy)}${c.status === 'pending' ? ', waiting for approval' : ''})`).join('; ')}.` +
+      (r.free.length ? `<br>Free that day: ${r.free.map((x) => `<button type="button" data-s="${x.start}" data-e="${x.end}">${esc(t12(x.start))} – ${esc(t12(x.end))}</button>`).join('')}` : '<br>No free time left that day. Please choose another day or hall.');
+  }
+  const cap = $('#bk-cap');
+  if (r.overCapacity) { cap.style.display = 'block'; cap.textContent = `This hall seats ${r.capacity}. You expect more people; the admin may suggest a bigger hall.`; }
+  else cap.style.display = 'none';
+}
+let checkTimer = null, checkSeq = 0;
+function checkSlot() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(async () => {
+    const seq = ++checkSeq, b = formBody();
+    try { const r = await api('/api/bookings/check', 'POST', b); if (seq === checkSeq) showSlot(r); }
+    catch (err) { if (seq === checkSeq) { $('#bk-slot').className = 'slot clash'; $('#bk-slot').textContent = err.message; } }
+  }, 250);
+}
+$('#bk-facility').addEventListener('change', () => { facInfo(); checkSlot(); });
+$('#bk-date').addEventListener('change', checkSlot);
+$('#bk-start').addEventListener('change', () => { const e = $('#bk-end').value; fillTimes($('#bk-start').value, e); checkSlot(); });
+$('#bk-end').addEventListener('change', checkSlot);
+$('#bk-people').addEventListener('input', checkSlot);
+$('#bk-slot').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-s]'); if (!b) return;
+  const s = toMin(b.dataset.s), end = Math.min(toMin(b.dataset.e), s + Math.max(30, toMin($('#bk-end').value) - toMin($('#bk-start').value)));
+  fillTimes(b.dataset.s, toHHMM(end)); checkSlot();
+});
+$('#btn-book').addEventListener('click', () => openBook({ facilityId: Number($('#ffilter').value) || undefined }));
+$('#f-book').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const b = formBody(), btn = $('#bk-save');
+  if (!b.title) return showMsg($('#bk-msg'), 'Please enter the purpose or meeting title.');
+  if (!b.attendees) return showMsg($('#bk-msg'), 'Please enter the expected number of people.');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/bookings', 'POST', b);
+    $('#dlg-book').close();
+    WEEK = monday(new Date(`${r.date}T12:00:00`));
+    await Promise.all([loadWeek(), loadMine(), loadRequests()]);
+    flash(r.status === 'approved' ? `Booked: ${r.facility}, ${dayLabel(r.date)} ${t12(r.start)}–${t12(r.end)}.`
+      : `Request sent: ${r.facility}, ${dayLabel(r.date)} ${t12(r.start)}–${t12(r.end)}. The slot is held for you until an admin approves it.`);
+  } catch (err) {
+    showMsg($('#bk-msg'), err.message);
+    if (err.data && err.data.clashes) showSlot({ ok: false, clashes: err.data.clashes, free: err.data.free || [] });
+  } finally { btn.disabled = false; }
+});
+
+// ---------- My bookings ----------
+async function loadMine() {
+  let list = [];
+  try { list = await api('/api/bookings/mine'); } catch (err) { flashErr(err.message); }
+  const now = `${ymd(new Date())} ${toHHMM(new Date().getHours() * 60 + new Date().getMinutes())}`;
+  $('#my-rows').innerHTML = list.length ? list.map((b) => {
+    const upcoming = `${b.date} ${b.end}` > now;
+    return `<tr><td><b>${esc(b.facility)}</b><small>${esc(dayLabel(b.date))}, ${esc(t12(b.start))} – ${esc(t12(b.end))}</small></td>
+      <td>${esc(b.title)}<small>${b.attendees} people</small></td><td>${esc(b.requirements.join(', ') || '-')}</td>
+      <td>${statusBadge(b.status)}${b.reason ? `<small>${esc(b.reason)}</small>` : ''}${!upcoming && ['pending', 'approved'].includes(b.status) ? '<small>Over</small>' : ''}</td>
+      <td class="actions"><button type="button" data-my="view" data-id="${b.id}">View</button>${upcoming && ['pending', 'approved'].includes(b.status) ? `<button type="button" data-my="cancel" data-id="${b.id}">Cancel</button>` : ''}
+      ${b.status === 'rejected' || b.status === 'cancelled' ? `<button type="button" data-my="again" data-id="${b.id}">Book again</button>` : ''}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="empty">You have no bookings yet. Click an empty time in the calendar, or "+ Book a facility".</td></tr>';
+  MY = list;
+}
+let MY = [];
+$('#my-rows').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-my]'); if (!btn) return;
+  const b = MY.find((x) => x.id === Number(btn.dataset.id)); if (!b) return;
+  if (btn.dataset.my === 'view') return showDetail(b);
+  if (btn.dataset.my === 'cancel') return askReason('cancel', b);
+  openBook({ facilityId: b.facilityId });
+  $('#bk-title-in').value = b.title; $('#bk-people').value = b.attendees;
+  document.querySelectorAll('#bk-reqs input').forEach((x) => { x.checked = b.requirements.includes(x.value); });
+  checkSlot();
+});
+
+// ---------- Reject / cancel with a reason ----------
+let REASON = null;
+function askReason(kind, b) {
+  REASON = { kind, b };
+  const who = `${b.facility}, ${dayLabel(b.date)} ${t12(b.start)}–${t12(b.end)} ("${b.title}")`;
+  $('#rs-title').textContent = kind === 'reject' ? 'Reject booking request' : 'Cancel booking';
+  $('#rs-text').textContent = kind === 'reject' ? `Reject ${who} by ${b.bookedBy}? The slot becomes free again and they are emailed.`
+    : b.mine ? `Cancel your booking ${who}? The slot becomes free for others.` : `Cancel ${who} booked by ${b.bookedBy}? They are emailed.`;
+  $('#rs-label').hidden = kind === 'cancel' && b.mine; $('#rs-reason').hidden = kind === 'cancel' && b.mine;
+  $('#rs-reason').value = ''; clearMsg($('#rs-msg'));
+  $('#rs-ok').textContent = kind === 'reject' ? 'Reject request' : 'Cancel booking';
+  $('#dlg-reason').showModal();
+}
+$('#f-reason').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { kind, b } = REASON, btn = $('#rs-ok'); btn.disabled = true;
+  try {
+    await api(kind === 'reject' ? `/api/admin/bookings/${b.id}/reject` : `/api/bookings/${b.id}/cancel`, 'POST', { reason: $('#rs-reason').value.trim() });
+    $('#dlg-reason').close(); await Promise.all([loadWeek(), loadMine(), loadRequests()]);
+    flash(kind === 'reject' ? `Request "${b.title}" rejected.` : `Booking "${b.title}" cancelled.`);
+  } catch (err) { showMsg($('#rs-msg'), err.message); }
+  finally { btn.disabled = false; }
+});
+
+// ---------- Admin: requests ----------
+let PENDING = [];
+async function loadRequests() {
+  if (ME.role !== 'admin') return;
+  try { PENDING = await api('/api/admin/bookings/pending'); } catch { PENDING = []; }
+  $('#requests').hidden = !PENDING.length; $('#rq-count').textContent = PENDING.length;
+  $('#rq-rows').innerHTML = PENDING.map((b) => `<tr>
+    <td><b>${esc(b.facility)}</b><small>${esc(dayLabel(b.date))}, ${esc(t12(b.start))} – ${esc(t12(b.end))}</small></td>
+    <td>${esc(b.title)}<small>${b.attendees} people${b.requirements.length ? ' · ' + esc(b.requirements.join(', ')) : ''}</small></td>
+    <td>${esc(b.bookedBy)}<small>${esc([b.department, b.phone].filter(Boolean).join(' · '))}</small></td>
+    <td>${b.capacity && b.attendees > b.capacity ? `<span class="b b-warn">Over capacity (${b.capacity} seats)</span>` : '<span class="b b-ok">Fits the hall</span>'}</td>
+    <td class="actions"><button type="button" class="ok" data-rq="approve" data-id="${b.id}">Approve</button><button type="button" data-rq="reject" data-id="${b.id}">Reject</button><button type="button" data-rq="view" data-id="${b.id}">View</button></td></tr>`).join('');
+}
+async function approve(b, msgEl) {
+  try {
+    await api(`/api/admin/bookings/${b.id}/approve`, 'POST');
+    if ($('#dlg-detail').open) $('#dlg-detail').close();
+    await Promise.all([loadWeek(), loadMine(), loadRequests()]); flash(`Approved: "${b.title}", ${b.facility}.`);
+  } catch (err) { if (msgEl) showMsg(msgEl, err.message); else flashErr(err.message); }
+}
+$('#rq-rows').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-rq]'); if (!btn) return;
+  const b = PENDING.find((x) => x.id === Number(btn.dataset.id)); if (!b) return;
+  if (btn.dataset.rq === 'approve') { btn.disabled = true; return approve(b); }
+  if (btn.dataset.rq === 'reject') return askReason('reject', b);
+  showDetail(b);
+});
+
+// ---------- Admin: facilities ----------
+let EDIT_FAC = null;
+function renderFacs() {
+  $('#fc-rows').innerHTML = FACS.map((f) => `<tr><td><b>${esc(f.name)}</b>${f.notes ? `<small>${esc(f.notes)}</small>` : ''}</td><td>${esc(facPlace(f) || '-')}</td><td>${f.capacity || '-'}</td>
+    <td>${esc(f.equipment || '-')}</td><td>${f.needsApproval ? 'Needed' : 'Not needed'}</td><td>${f.active ? '<span class="b b-ok">Bookable</span>' : '<span class="b b-grey">Hidden</span>'}</td>
+    <td class="actions"><button type="button" data-fac="${f.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No facilities yet.</td></tr>';
+}
+function editFac(f) {
+  EDIT_FAC = f || null; const form = $('#f-fac'); form.reset(); clearMsg($('#fe-msg'));
+  $('#fe-title').textContent = f ? `Edit ${f.name}` : 'Add a facility'; $('#fe-save').textContent = f ? 'Save changes' : 'Add facility'; $('#fe-new').hidden = !f;
+  if (f) { $('#fe-name').value = f.name; $('#fe-block').value = f.block; $('#fe-room').value = f.room; $('#fe-cap').value = f.capacity || '';
+    $('#fe-eq').value = f.equipment; $('#fe-notes').value = f.notes; $('#fe-appr').checked = f.needsApproval; $('#fe-active').checked = f.active; }
+}
+$('#btn-facilities').addEventListener('click', () => { renderFacs(); editFac(null); $('#dlg-fac').showModal(); });
+$('#fc-rows').addEventListener('click', (e) => { const b = e.target.closest('button[data-fac]'); if (b) { editFac(FACS.find((x) => x.id === Number(b.dataset.fac))); $('#fe-name').focus(); } });
+$('#fe-new').addEventListener('click', () => editFac(null));
+$('#f-fac').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { name: $('#fe-name').value.trim(), block: $('#fe-block').value.trim(), room: $('#fe-room').value.trim(), capacity: Number($('#fe-cap').value || 0),
+    equipment: $('#fe-eq').value.trim(), notes: $('#fe-notes').value.trim(), needsApproval: $('#fe-appr').checked, active: $('#fe-active').checked };
+  if (!body.name) return showMsg($('#fe-msg'), 'Facility name is required.');
+  const btn = $('#fe-save'); btn.disabled = true;
+  try {
+    const f = await api(EDIT_FAC ? `/api/admin/facilities/${EDIT_FAC.id}` : '/api/admin/facilities', EDIT_FAC ? 'PATCH' : 'POST', body);
+    await loadFacilities(); renderFacs(); editFac(null); showMsg($('#fe-msg'), `Saved ${f.name}.`, 'ok'); renderCal();
+  } catch (err) { showMsg($('#fe-msg'), err.message); }
+  finally { btn.disabled = false; }
+});
+
+async function loadFacilities() {
+  const r = await api('/api/facilities');
+  FACS = r.facilities; SET = r.settings;
+  const keep = $('#ffilter').value;
+  $('#ffilter').innerHTML = '<option value="">All facilities</option>' + FACS.filter((f) => f.active).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
+  $('#ffilter').value = FACS.some((f) => String(f.id) === keep) ? keep : '';
+  $('#legend').innerHTML = FACS.filter((f) => f.active).map((f) => { const [bg, fg] = colorOf(f.id); return `<span class="chip" style="background:${bg};color:${fg}">${esc(f.name)}</span>`; }).join('');
+  $('#hours').textContent = `Bookable ${t12(SET.openTime)} – ${t12(SET.closeTime)}, up to ${SET.maxDaysAhead} days ahead`;
+}
+
+// ---------- Start ----------
+$('#logout').addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  location.href = '/login';
+});
+(async () => {
+  try {
+    ME = await api('/api/me');
+    $('#me').textContent = ME.name; $('#me-id').textContent = `User ID ${ME.userId}`;
+    $('#me-initials').textContent = ME.name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+    const admin = ME.role === 'admin';
+    $('#me-role').hidden = !admin; $('#manage-users').hidden = !admin; $('#btn-facilities').hidden = !admin;
+    await loadFacilities();
+    WEEK = monday(new Date());
+    await Promise.all([loadWeek(), loadMine(), loadRequests()]);
+  } catch (err) { flashErr(err.message); }
+})();
+</script>
+</body>
+</html>

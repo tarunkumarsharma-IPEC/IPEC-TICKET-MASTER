@@ -23,6 +23,8 @@ const ADMIN_USERS = path.join(__dirname, 'public', 'admin-users.html');
 const auth = require('./auth');
 const usersAdmin = require('./users-admin');
 const signup = require('./signup');
+const bookings = require('./bookings');
+const FACILITIES = path.join(__dirname, 'public', 'facilities.html');
 const TEMP_DAYS = Number(config.tempPasswordDays) > 0 ? Number(config.tempPasswordDays) : 7; // how long a temporary password works
 const STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
@@ -259,6 +261,22 @@ const server = http.createServer(async (req, res) => {
       return r.error ? json(res, r.code, { error: r.error }) : json(res, 200, r.ticket);
     }
 
+    // ---------- Facility Booking (everyone signed in; approvals and halls: admin) ----------
+    if (p === '/facilities' || p.startsWith('/api/bookings') || p === '/api/facilities') {
+      const set = bookings.settings(config);
+      const opts = { send, appUrl: config.appUrl };
+      if (req.method === 'GET' && p === '/facilities') return page(FACILITIES);
+      if (req.method === 'GET' && p === '/api/facilities') {
+        return json(res, 200, { facilities: await bookings.listFacilities(user.role === 'admin'), settings: set });
+      }
+      if (req.method === 'GET' && p === '/api/bookings') return json(res, 200, await bookings.listRange(user, url.searchParams.get('from'), url.searchParams.get('to')));
+      if (req.method === 'GET' && p === '/api/bookings/mine') return json(res, 200, await bookings.listMine(user));
+      if (req.method === 'POST' && p === '/api/bookings/check') return json(res, 200, await bookings.check(await readBody(req), set));
+      if (req.method === 'POST' && p === '/api/bookings') return json(res, 201, await bookings.create(user, await readBody(req), set, opts));
+      const cm = p.match(/^\/api\/bookings\/(\d+)\/cancel$/);
+      if (req.method === 'POST' && cm) return json(res, 200, await bookings.cancel(user, cm[1], (await readBody(req)).reason, opts));
+    }
+
     // ---------- Manage Users (admin only) ----------
     if (p === '/admin/users' || p.startsWith('/api/admin/')) {
       if (user.role !== 'admin') {
@@ -269,6 +287,14 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/admin/users') return json(res, 200, { users: await usersAdmin.listUsers(), tempDays: TEMP_DAYS, emailReady });
       if (req.method === 'GET' && p === '/api/admin/signups') return json(res, 200, { requests: await signup.listPending(), settings: signup.settings(config, emailReady) });
       if (req.method === 'GET' && p === '/api/admin/signups/count') return json(res, 200, { pending: await signup.countPending() });
+      // Facility Booking: approvals and the list of halls
+      if (req.method === 'GET' && p === '/api/admin/bookings/pending') return json(res, 200, await bookings.listPending(user));
+      if (req.method === 'GET' && p === '/api/admin/bookings/count') return json(res, 200, { pending: await bookings.countPending() });
+      const bm = p.match(/^\/api\/admin\/bookings\/(\d+)\/(approve|reject)$/);
+      if (req.method === 'POST' && bm) return json(res, 200, await bookings.decide(user, bm[1], bm[2] === 'approve', (await readBody(req)).reason, { send, appUrl: config.appUrl }));
+      if (req.method === 'POST' && p === '/api/admin/facilities') return json(res, 201, await bookings.saveFacility(0, await readBody(req)));
+      const fm = p.match(/^\/api\/admin\/facilities\/(\d+)$/);
+      if (req.method === 'PATCH' && fm) return json(res, 200, await bookings.saveFacility(fm[1], await readBody(req)));
       const sm = p.match(/^\/api\/admin\/signups\/(\d+)\/(approve|reject)$/);
       if (req.method === 'POST' && sm) {
         if (sm[2] === 'approve') return json(res, 200, await signup.createAccount(user, sm[1], opts));
@@ -292,7 +318,7 @@ const server = http.createServer(async (req, res) => {
     }
     json(res, 404, { error: 'Not found.' });
   } catch (err) {
-    if (err instanceof usersAdmin.UserError) return json(res, err.code, { error: err.message });
+    if (err instanceof usersAdmin.UserError) return json(res, err.code, { error: err.message, ...(err.extra || {}) });
     if (err.sqlState || /^(ER_|ECONNREFUSED|PROTOCOL_)/.test(err.code || '')) {
       // Database problem: log the detail, show the user a plain message
       console.error('Database error:', err.code, err.message);

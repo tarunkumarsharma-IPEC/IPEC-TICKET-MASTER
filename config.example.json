@@ -78,5 +78,11 @@
       "ipec.org.in"
     ],
     "departments": []
+  },
+  "booking": {
+    "enabled": true,
+    "openTime": "08:00",
+    "closeTime": "18:00",
+    "maxDaysAhead": 60
   }
 }

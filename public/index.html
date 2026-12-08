@@ -146,6 +146,9 @@
     <a class="ub-btn ub-main" href="/admin/users" id="manage-users" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>
       Manage Users<span class="ub-badge" id="su-badge" hidden title="Sign-up requests waiting for approval"></span></a>
+    <a class="ub-btn ub-main" href="/facilities">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M3 11h18"/><path d="M9 16l2 2 4-4"/></svg>
+      Book Facility<span class="ub-badge" id="bk-badge" hidden></span></a>
     <a class="ub-btn" href="/change-password">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18 5l2 2"/></svg>
       Change Password</a>
@@ -230,6 +233,9 @@ async function init() {
   // Admins see every ticket; everyone else sees only the tickets they raised
   $('#listh').textContent = ME.role === 'admin' ? 'All tickets' : 'My tickets';
   $('#manage-users').hidden = ME.role !== 'admin'; // the Manage Users screen is for admins only
+  if (ME.role === 'admin') fetch('/api/admin/bookings/count').then(r => r.ok ? r.json() : null).then(c => {
+    if (c && c.pending) { const b = $('#bk-badge'); b.textContent = `${c.pending} to approve`; b.hidden = false; b.title = `${c.pending} booking request${c.pending === 1 ? '' : 's'} waiting for approval`; }
+  }).catch(() => {});
   if (ME.role === 'admin') fetch('/api/admin/signups/count').then(r => r.ok ? r.json() : null).then(c => {
     if (c && c.pending) { const b = $('#su-badge'); b.textContent = `${c.pending} new`; b.hidden = false; b.title = `${c.pending} sign-up request${c.pending === 1 ? '' : 's'} waiting for approval`; }
   }).catch(() => {});
