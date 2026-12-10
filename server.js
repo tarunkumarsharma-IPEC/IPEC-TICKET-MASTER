@@ -185,6 +185,12 @@ const server = http.createServer(async (req, res) => {
 
     // ---------- Pages and API calls that work without signing in ----------
     if (req.method === 'GET' && p === '/ipec-banner.png') return page(BANNER, 'image/png', 'public, max-age=86400');
+    // Home-screen icon and install details, so phones can add the HelpDesk like an app
+    if (req.method === 'GET' && ['/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'].includes(p)) return page(path.join(__dirname, 'public', p.slice(1)), 'image/png', 'public, max-age=86400');
+    if (req.method === 'GET' && p === '/favicon.ico') return page(path.join(__dirname, 'public', 'icon-192.png'), 'image/png', 'public, max-age=86400');
+    if (req.method === 'GET' && p === '/manifest.webmanifest') return page(path.join(__dirname, 'public', 'manifest.webmanifest'), 'application/manifest+json', 'public, max-age=3600');
+    // The address phones and other computers use (shown on the sign-in page of the PC)
+    if (req.method === 'GET' && p === '/api/app-url') return json(res, 200, { appUrl: config.appUrl });
     if (req.method === 'GET' && ['/login', '/forgot-password', '/reset-password', '/signup'].includes(p)) {
       if ((p === '/login' || p === '/signup') && await auth.currentUser(req)) return redirect('/');
       return page(LOGIN);

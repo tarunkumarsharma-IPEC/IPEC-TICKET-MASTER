@@ -153,6 +153,13 @@ node server.js
 
 Then open **http://localhost:3000**. Other employees on the network open `http://<server-ip>:3000`.
 
+On the college PC, use the scripts instead of `node server.js`:
+
+- `Start-Helpdesk.bat` starts it in the background (it also starts by itself when you log in to Windows).
+- `Stop-Helpdesk.bat` stops it.
+- Both go through `keep-running.js`, which starts `server.js` and **starts it again within 5 seconds if it ever stops**. If it stops 5 times within a minute, it waits a minute before trying again.
+- Everything the server prints (start-up, errors, crashes and restarts, with date and time) goes to **`data/server.log`**. If the Helpdesk was down, look there first. Above 5 MB, the older part moves to `data/server.old.log`.
+
 Out of the box, email is in **test mode**: nothing is sent, and every email that *would* be sent is written in full to `data/outbox.log`. This lets you check who receives what before going live.
 
 ## Setting it up for your organisation
@@ -209,6 +216,9 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | File | Purpose |
 |---|---|
 | `server.js` | The server: checks requests, saves tickets and sends emails |
+| `keep-running.js` | Starts `server.js`, logs to `data/server.log` and restarts it if it stops |
+| `Start-Helpdesk.bat`, `Stop-Helpdesk.bat`, `Helpdesk-Server.vbs` | Start (in the background) and stop the Helpdesk; the `.vbs` is also copied to the Windows Startup folder |
+| `public/icon-*.png`, `public/apple-touch-icon.png`, `public/manifest.webmanifest` | Home-screen icon and install details for phones |
 | `db.js` | MySQL storage: list, create and update tickets (in transactions) |
 | `auth.js` | Sign-in: password hashing, sessions, lockout, forgot / reset / change password |
 | `public/login.html` | Login, Forgot password, Reset password and Change password screens |
@@ -234,7 +244,7 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | `config.json` | Database connection, departments, email addresses and mail server settings. **Contains passwords: not in Git** |
 | `config.example.json` | The same settings without passwords or real addresses; copy it to `config.json` |
 | `.gitignore` | Keeps `config.json`, `data/` and `node_modules/` out of Git |
-| `data/` | The email log (`outbox.log`), archives and backups. **Contains staff details: not in Git** |
+| `data/` | The server log (`server.log`), the email log (`outbox.log`), archives and backups. **Contains staff details: not in Git** |
 
 ## Notes for production use
 

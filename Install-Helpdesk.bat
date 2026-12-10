@@ -53,7 +53,8 @@ echo.
 rem ---------- Step 3: launcher and auto-start ----------
 echo [3/5] Setting the Helpdesk to start automatically when Windows starts...
 > "%APPDIR%Helpdesk-Server.vbs" echo Set sh = CreateObject("WScript.Shell")
->> "%APPDIR%Helpdesk-Server.vbs" echo sh.Run """%NODE%"" ""%APPDIR%server.js""", 0, False
+rem keep-running.js starts server.js, logs to data\server.log and restarts it if it stops
+>> "%APPDIR%Helpdesk-Server.vbs" echo sh.Run """%NODE%"" ""%APPDIR%keep-running.js""", 0, False
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 copy /y "%APPDIR%Helpdesk-Server.vbs" "%STARTUP%\Helpdesk-Server.vbs" >nul
 if errorlevel 1 (

@@ -4,12 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in - IPEC HelpDesk Ticketing System</title>
+<meta name="theme-color" content="#01458e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="IPEC HelpDesk">
 <style>
   :root{ --bg:#eef2f7; --ink:#1d2321; --muted:#5f6b76; --line:#d5dce4; --blue:#01458e; --blue-dark:#003670;
          --ok:#15803d; --ok-bg:#e5f4ea; --err:#b91c1c; --err-bg:#fde8e8; }
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;
        background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .phone-hint{max-width:440px;margin:14px 0 0;font-size:13px;color:var(--muted);text-align:center}
+  .phone-hint b{color:var(--blue);user-select:all}
+  .phone-hint[hidden]{display:none}
+  @media (max-width:900px){ .phone-hint{display:none} }
   .card{width:100%;max-width:440px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(1,69,142,.10);overflow:hidden}
   .banner{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}
   .head{padding:20px 28px 4px;text-align:center}
@@ -169,8 +178,17 @@
     </div>
   </form>
 </main>
+<p class="phone-hint" id="phone-hint" hidden></p>
 
 <script>
+// On a computer, show the address to open the HelpDesk on a phone
+fetch('/api/app-url').then(r => r.ok ? r.json() : null).then(d => {
+  if (!d || !d.appUrl || /localhost|127\.0\.0\.1/.test(d.appUrl)) return;
+  const h = document.getElementById('phone-hint');
+  h.innerHTML = 'On your phone: connect to the college Wi-Fi and open <b></b>, then choose "Add to Home screen".';
+  h.querySelector('b').textContent = d.appUrl;
+  h.hidden = false;
+}).catch(() => {});
 const $ = (s, el = document) => el.querySelector(s);
 const views = { '/login': 'v-login', '/forgot-password': 'v-forgot', '/reset-password': 'v-reset', '/change-password': 'v-change', '/signup': 'v-signup' };
 const viewId = views[location.pathname] || 'v-login';
