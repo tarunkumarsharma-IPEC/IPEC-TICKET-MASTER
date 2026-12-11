@@ -160,6 +160,16 @@ On the college PC, use the scripts instead of `node server.js`:
 - Both go through `keep-running.js`, which starts `server.js` and **starts it again within 5 seconds if it ever stops**. If it stops 5 times within a minute, it waits a minute before trying again.
 - Everything the server prints (start-up, errors, crashes and restarts, with date and time) goes to **`data/server.log`**. If the Helpdesk was down, look there first. Above 5 MB, the older part moves to `data/server.old.log`.
 
+### Start automatically every morning
+
+The server already starts when you log in to Windows. To also start it at a fixed time each day (useful if the PC restarts overnight and waits at the login screen):
+
+1. Double-click **`Install-Daily-Start.bat`** once. It adds a Windows scheduled task, **Helpdesk Daily Start**, that runs `Start-Helpdesk.bat` at **9:00 AM** every day.
+2. The PC must be switched on at that time (Windows cannot start a PC that is off).
+3. As set up, it starts once you are logged in. To start it even at the login screen, open **Task Scheduler**, open the **Helpdesk Daily Start** task, and on the **General** tab choose **Run whether user is logged on or not** (Windows asks for your password once).
+
+To change the time, re-run `Install-Daily-Start.bat` after editing the `09:00` in it, or change the trigger in Task Scheduler. To remove it, run **`Uninstall-Daily-Start.bat`**.
+
 Out of the box, email is in **test mode**: nothing is sent, and every email that *would* be sent is written in full to `data/outbox.log`. This lets you check who receives what before going live.
 
 ## Setting it up for your organisation
@@ -218,6 +228,7 @@ If MySQL is not running when the Helpdesk starts (for example just after Windows
 | `server.js` | The server: checks requests, saves tickets and sends emails |
 | `keep-running.js` | Starts `server.js`, logs to `data/server.log` and restarts it if it stops |
 | `Start-Helpdesk.bat`, `Stop-Helpdesk.bat`, `Helpdesk-Server.vbs` | Start (in the background) and stop the Helpdesk; the `.vbs` is also copied to the Windows Startup folder |
+| `Install-Daily-Start.bat`, `Uninstall-Daily-Start.bat` | Add / remove the "Helpdesk Daily Start" scheduled task that starts the Helpdesk at 9:00 AM each day |
 | `public/icon-*.png`, `public/apple-touch-icon.png`, `public/manifest.webmanifest` | Home-screen icon and install details for phones |
 | `db.js` | MySQL storage: list, create and update tickets (in transactions) |
 | `auth.js` | Sign-in: password hashing, sessions, lockout, forgot / reset / change password |
