@@ -200,6 +200,24 @@ No extra installation is needed: email sending is built in.
 
 If an email fails to send, the ticket is still saved, and the failure is recorded in `data/outbox.log`.
 
+### Sending from NoReply@ipec.org.in
+
+ipec.org.in uses Google Workspace, so the HelpDesk can send through `smtp.gmail.com` as **NoReply@ipec.org.in**.
+
+1. The college Google Workspace admin creates the mailbox, either:
+   - **a separate user** `NoReply@ipec.org.in` (simplest), or
+   - **an alias** `NoReply@ipec.org.in` on an existing Workspace account. That account then adds it under Gmail Settings, **Accounts, Send mail as**.
+2. On the account that signs in (the NoReply user, or the account holding the alias): switch on **2-Step Verification**, then create an **App Password** at myaccount.google.com/apppasswords.
+3. In `config.json`, in the `smtp` section:
+   - `"user"`: the account that signs in (`NoReply@ipec.org.in`, or the account holding the alias)
+   - `"pass"`: the App Password (type it yourself; never share it)
+   - `"from"`: `"IPEC HelpDesk <NoReply@ipec.org.in>"`
+   - optional `"replyTo"`: an address that should get replies, such as the IT helpdesk mailbox. Leave it `""` for none.
+   - optional `"noReplyNote"`: `true` (default) adds "This is an automated message. Please do not reply" at the bottom of each email sent from a NoReply address. Set `false` to leave it out.
+4. Restart with `Start-Helpdesk.bat`. `data/server.log` shows "Email is ON: sending as IPEC HelpDesk <NoReply@ipec.org.in>".
+
+Every email also carries `Auto-Submitted: auto-generated`, so mail servers don't send out-of-office replies back to it. For best delivery, the admin should also switch on **DKIM** for ipec.org.in in the Google Admin console.
+
 ## Where the data is kept
 
 All tickets are stored in the MySQL database `helpdesk`:

@@ -20,9 +20,11 @@
     "host": "smtp.gmail.com",
     "port": 465,
     "secure": true,
-    "user": "helpdesk-sender@example.com",
+    "user": "NoReply@ipec.org.in",
     "pass": "PASTE-THE-GMAIL-APP-PASSWORD-HERE",
-    "from": "IPEC HelpDesk <helpdesk-sender@example.com>"
+    "from": "IPEC HelpDesk <NoReply@ipec.org.in>",
+    "replyTo": "",
+    "noReplyNote": true
   },
   "departments": {
     "Network": {

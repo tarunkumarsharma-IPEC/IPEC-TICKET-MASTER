@@ -369,7 +369,7 @@ async function start() {
     console.log(`Helpdesk running at http://localhost:${config.port}`);
     console.log(`Other computers on the network: ${config.appUrl}`);
     console.log(`Storage: MySQL database "${(config.database || {}).database || 'helpdesk'}" on ${(config.database || {}).host || '127.0.0.1'}`);
-    if (emailReady) console.log(`Email is ON: sending from ${config.smtp.user} via ${config.smtp.host}:${config.smtp.port}`);
+    if (emailReady) console.log(`Email is ON: sending as ${config.smtp.from || config.smtp.user} (signed in as ${config.smtp.user}) via ${config.smtp.host}:${config.smtp.port}${config.smtp.replyTo ? `, replies go to ${config.smtp.replyTo}` : ''}`);
     else console.log(`Email is in TEST MODE (${emailNote}): emails are written to data/outbox.log instead of being sent.`);
   });
 }

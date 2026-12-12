@@ -31,7 +31,14 @@ function htmlToText(html) {
 }
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
 
-function buildMessage({ from, to, cc, subject, html }) {
+// From a no-reply address, say so at the bottom of every email
+const isNoReply = (from) => /^no-?reply@/i.test(addressOf(from || ''));
+const NO_REPLY_NOTE = '<p style="margin-top:18px;color:#888;font-size:12px">This is an automated message from the HelpDesk. Please do not reply to this email.</p>';
+function addNoReplyNote(html) {
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, NO_REPLY_NOTE + '</body>') : html + NO_REPLY_NOTE;
+}
+
+function buildMessage({ from, to, cc, subject, html, replyTo }) {
   const boundary = `=_hd_${crypto.randomBytes(12).toString('hex')}`;
   const body = [
     `--${boundary}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64(htmlToText(html)),
@@ -41,11 +48,14 @@ function buildMessage({ from, to, cc, subject, html }) {
   const domain = addressOf(from).split('@')[1] || 'localhost';
   const headers = [
     `From: ${encodeFrom(from)}`,
+    ...(replyTo ? [`Reply-To: ${encodeFrom(replyTo)}`] : []),
     `To: ${to.join(', ')}`,
     ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []),
     `Subject: ${encodeHeader(subject)}`,
     `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: <${crypto.randomUUID()}@${domain}>`,
+    'Auto-Submitted: auto-generated', // tells mail servers not to send out-of-office replies back
+    'X-Auto-Response-Suppress: All',
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
@@ -126,7 +136,9 @@ async function sendMail(smtp, { to, cc = [], subject, html }) {
     await cmd(`MAIL FROM:<${addressOf(smtp.from || smtp.user)}>`, [250], 'MAIL FROM');
     for (const rcpt of [...to, ...cc]) await cmd(`RCPT TO:<${addressOf(rcpt)}>`, [250, 251], `Recipient ${rcpt}`);
     await cmd('DATA', [354]);
-    sock.write(buildMessage({ from: smtp.from || smtp.user, to, cc, subject, html }) + '\r\n.\r\n');
+    const from = smtp.from || smtp.user;
+    const body = isNoReply(from) && smtp.noReplyNote !== false ? addNoReplyNote(html) : html;
+    sock.write(buildMessage({ from, to, cc, subject, html: body, replyTo: smtp.replyTo }) + '\r\n.\r\n');
     await expect([250], 'Sending message');
     sock.write('QUIT\r\n');
   } finally {
