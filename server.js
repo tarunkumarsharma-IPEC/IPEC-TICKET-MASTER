@@ -46,17 +46,30 @@ if (config.smtp.enabled) {
   else emailReady = true;
 }
 
+// Automatic emails (new ticket, confirmation, status change, sign-up) go from the "noReply" mailbox in config.json,
+// e.g. NoReply@ipec.org.in. Until its App Password is filled in (or if its login fails), they go from the main smtp account.
+let noReply = null;
+let noReplyNote = '';
+if (config.noReply && config.noReply.user) {
+  const pass = String(config.noReply.pass || '').replace(/\s+/g, '');
+  if (!pass || /PASTE|change-me/i.test(pass)) noReplyNote = `password for ${config.noReply.user} not entered yet, using the main account`;
+  else {
+    noReply = { ...config.smtp, ...config.noReply, pass, from: config.noReply.from || config.noReply.user, replyTo: config.noReply.replyTo ?? '' };
+    noReplyNote = `automatic emails go from ${noReply.from}`;
+  }
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const deptLabel = (c) => config.departments[c]?.label || c;
 const deptEmails = (c) => config.departments[c]?.emails || [];
-// Who gets a department's ticket emails: its active staff members (Manage Users -> role Staff -> Handles),
-// or, when nobody is mapped to it yet, the addresses under that department in config.json
+// Who gets a department's ticket emails: the support mailbox(es) under that department in config.json
+// (e.g. IT.Support@ipec.org.in for Network/IT), plus any active staff mapped to it (Manage Users -> Staff -> Handles)
 async function deptRecipients(c) {
   const [rows] = await db.pool().query(
     `SELECT u.email FROM user_departments d JOIN users u ON u.id = d.user_ref
      WHERE d.category = ? AND u.role = 'staff' AND u.is_active = 1 AND u.email <> ''`, [c]);
-  return rows.length ? rows.map((r) => r.email) : deptEmails(c);
+  return [...deptEmails(c), ...rows.map((r) => r.email)];
 }
 const ticketLink = (t) => `${config.appUrl}/?t=${encodeURIComponent(t.id)}`;
 const fmt = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -85,6 +98,18 @@ async function send({ to, cc = [], subject, html }) {
     fs.appendFileSync(OUTBOX, `[${stamp}] TEST MODE (not sent)\nTo: ${to.join(', ')}\nCc: ${cc.join(', ') || '-'}\nSubject: ${subject}\n\n${html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\n${'-'.repeat(70)}\n`);
     console.log(`[email test mode] To: ${to.join(', ')} | Cc: ${cc.join(', ') || '-'} | ${subject}`);
     return false;
+  }
+  const own = noReply;
+  if (own) {
+    try {
+      await sendMail(own, { to, cc, subject, html });
+      fs.appendFileSync(OUTBOX, `[${stamp}] SENT as ${own.user} | To: ${to.join(', ')} | Cc: ${cc.join(', ') || '-'} | ${subject}\n`);
+      return true;
+    } catch (err) {
+      // The no-reply mailbox failed (e.g. wrong App Password): send from the main account instead
+      console.error(`Email from ${own.user} failed, sending from the main account instead:`, err.message);
+      fs.appendFileSync(OUTBOX, `[${stamp}] FAILED as ${own.user}, retrying from main account | ${subject} | ${err.message}\n`);
+    }
   }
   try {
     await sendMail(config.smtp, { to, cc, subject, html });
@@ -158,12 +183,18 @@ async function updateTicket(id, b, user) {
   const { ticket: t, old } = r;
 
   if (old !== b.status) {
-    const to = await deptRecipients(t.category);
-    if (config.emailEmployeeOnStatusChange && t.email) to.push(t.email);
+    const change = `<p style="font-family:Arial,sans-serif">Ticket <b>${esc(t.id)}</b> changed from <b>${esc(old)}</b> to <b>${esc(b.status)}</b> by ${esc(by)}.${remark ? `<br>Remark: ${esc(remark)}` : ''}</p>`;
+    // Department (and management) copy
     send({
-      to, cc: config.notifyManagementOn.includes('status') ? config.management : [],
+      to: await deptRecipients(t.category), cc: config.notifyManagementOn.includes('status') ? config.management : [],
       subject: `Ticket ${t.id} is now ${b.status} - ${deptLabel(t.category)}`,
-      html: `<p style="font-family:Arial,sans-serif">Ticket <b>${esc(t.id)}</b> changed from <b>${esc(old)}</b> to <b>${esc(b.status)}</b> by ${esc(by)}.${remark ? `<br>Remark: ${esc(remark)}` : ''}</p>${ticketTable(t)}`,
+      html: change + ticketTable(t),
+    });
+    // Separate update to the employee who raised the ticket
+    if (config.emailEmployeeOnStatusChange !== false && t.email) send({
+      to: [t.email],
+      subject: `Your ticket ${t.id} is now ${b.status}`,
+      html: `<p style="font-family:Arial,sans-serif">Dear ${esc(t.name)},</p>${change}${ticketTable(t)}`,
     });
   }
   return { ticket: t };
@@ -371,6 +402,7 @@ async function start() {
     console.log(`Storage: MySQL database "${(config.database || {}).database || 'helpdesk'}" on ${(config.database || {}).host || '127.0.0.1'}`);
     if (emailReady) console.log(`Email is ON: sending as ${config.smtp.from || config.smtp.user} (signed in as ${config.smtp.user}) via ${config.smtp.host}:${config.smtp.port}${config.smtp.replyTo ? `, replies go to ${config.smtp.replyTo}` : ''}`);
     else console.log(`Email is in TEST MODE (${emailNote}): emails are written to data/outbox.log instead of being sent.`);
+    if (emailReady && noReplyNote) console.log(`No-reply email: ${noReplyNote}`);
   });
 }
 start();

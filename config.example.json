@@ -26,41 +26,46 @@
     "replyTo": "",
     "noReplyNote": true
   },
+  "noReply": {
+    "user": "NoReply@ipec.org.in",
+    "pass": "PASTE-NOREPLY-APP-PASSWORD-HERE",
+    "from": "IPEC HelpDesk <NoReply@ipec.org.in>"
+  },
   "departments": {
     "Network": {
       "label": "Network / IT",
       "emails": [
-        "network-dept@example.com"
+        "IT.Support@ipec.org.in"
       ]
     },
     "Electrical": {
       "label": "Electrical",
       "emails": [
-        "electrical-dept@example.com"
+        "ADMIN.support@ipec.org.in"
       ]
     },
     "Carpenter": {
       "label": "Carpentry",
       "emails": [
-        "carpenter-dept@example.com"
+        "ADMIN.support@ipec.org.in"
       ]
     },
     "Plumbing": {
       "label": "Plumbing",
       "emails": [
-        "plumbing-dept@example.com"
+        "ADMIN.support@ipec.org.in"
       ]
     },
     "Housekeeping": {
       "label": "Housekeeping",
       "emails": [
-        "housekeeping-dept@example.com"
+        "ADMIN.support@ipec.org.in"
       ]
     },
     "Other": {
       "label": "Other / Admin",
       "emails": [
-        "other-dept@example.com"
+        "ADMIN.support@ipec.org.in"
       ]
     }
   },

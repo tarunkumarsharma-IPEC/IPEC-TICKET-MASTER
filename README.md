@@ -74,7 +74,7 @@ Each problem type (Network / IT, Electrical, Carpentry, Plumbing, Housekeeping, 
 
 1. On **Manage Users**, add or edit the person, set **Role** to **Staff (handles tickets)** and tick the departments they handle under **Handles these departments** (one or more). Give them an **email address**: that is where the tickets go. The list shows a **Handles** column, and the role filter has **Staff**.
 2. **New tickets** and **status changes** of a department are emailed to all its **active staff members**, with management in Cc as before. Each email has an **Open ticket** button that opens that ticket (after sign-in if needed).
-   If no staff member with an email address is mapped to a department yet, its addresses in `config.json` (`departments` → `emails`) are used instead, so no ticket goes unnoticed.
+   The department's support mailbox in `config.json` (`departments` → `emails`, e.g. IT.Support@ipec.org.in) always gets them too.
 3. When a staff member signs in, the ticket list shows **only their departments' tickets** (heading e.g. "Electrical, Plumbing: tickets"), with an **Over 24 h** count of tickets not resolved within a day. They change the status and add a remark there; the employee is emailed as usual. A drop-down switches to **Tickets I raised** for their own complaints.
 4. Staff cannot see other departments' tickets or the Manage Users screen. Changing a person's role away from Staff removes their mapping and signs them out. Mapping changes are in the change log ("Handles: … → …").
 
@@ -215,6 +215,29 @@ ipec.org.in uses Google Workspace, so the HelpDesk can send through `smtp.gmail.
    - optional `"replyTo"`: an address that should get replies, such as the IT helpdesk mailbox. Leave it `""` for none.
    - optional `"noReplyNote"`: `true` (default) adds "This is an automated message. Please do not reply" at the bottom of each email sent from a NoReply address. Set `false` to leave it out.
 4. Restart with `Start-Helpdesk.bat`. `data/server.log` shows "Email is ON: sending as IPEC HelpDesk <NoReply@ipec.org.in>".
+
+### Who gets which ticket email
+
+| Email | Goes to | Sent from |
+|---|---|---|
+| New ticket, Network / IT | `IT.Support@ipec.org.in` (+ any staff mapped to it), management in Cc | NoReply@ipec.org.in |
+| New ticket, Electrical, Carpentry, Plumbing, Housekeeping, Other / Admin | `ADMIN.support@ipec.org.in` (+ any staff mapped to it), management in Cc | NoReply@ipec.org.in |
+| Confirmation ("Your ticket ... has been registered") | the employee who raised the ticket | NoReply@ipec.org.in |
+| Status changed | the department's support mailbox (+ management), and a separate "Your ticket ... is now ..." email to the employee | NoReply@ipec.org.in |
+
+The support mailboxes are the `emails` under each department in `config.json`. The no-reply mailbox is the `noReply` section:
+
+```json
+"noReply": {
+  "user": "NoReply@ipec.org.in",
+  "pass": "the 16-letter App Password of NoReply",
+  "from": "IPEC HelpDesk <NoReply@ipec.org.in>"
+}
+```
+
+- The `pass` must be an **App Password** of NoReply (2-Step Verification on, then myaccount.google.com/apppasswords), not its normal password.
+- Until it is entered, or if NoReply's login fails, the emails go from the main `smtp` account, so nothing is lost. `data/outbox.log` records which account sent each email; `data/server.log` shows "No-reply email: ..." at start-up.
+- To let IT.Support and ADMIN.support **change ticket status** in the app, add them on **Manage Users** as **Staff** with those email addresses and tick their departments.
 
 Every email also carries `Auto-Submitted: auto-generated`, so mail servers don't send out-of-office replies back to it. For best delivery, the admin should also switch on **DKIM** for ipec.org.in in the Google Admin console.
 
