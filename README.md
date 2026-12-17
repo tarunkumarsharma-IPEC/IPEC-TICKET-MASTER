@@ -38,7 +38,7 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 
 | Screen | Address | What it does |
 |---|---|---|
-| Login | `/login` | User ID, password (Show/Hide), Forgot password, Submit, and **New user? Create an account** |
+| Login | `/login` | On a PC: a navy college panel (IPEC logo, Raise a ticket, Book Facility) beside the sign-in box. User ID, password (eye to show/hide), Forgot password, **Sign in**. On a phone: one column. There is no Create an account link; new users open `/signup` directly (when sign-up is on) or are added on Manage Users |
 | Sign up | `/signup` | A first-time user asks for an account (see "Sign-up for new users" below) |
 | Forgot password | `/forgot-password` | Emails a one-time link to the address on the account; it works for 30 minutes |
 | Reset password | `/reset-password?token=…` | Opened from that email; sets a new password |
@@ -84,7 +84,7 @@ Safety rules: an admin cannot disable, delete or reset their own account, or rem
 
 ### Sign-up for new users
 
-A first-time user clicks **Create an account** on the login page:
+A first-time user opens `/signup` (the login page no longer links to it; share the address, e.g. http://172.16.16.104:3000/signup, when sign-up is on):
 
 1. They fill in **User ID** (Employee ID / Roll No.), **full name**, **college email**, **department** and a **password** (same rules as above).
 2. A **6-digit code** is emailed to them (valid 15 minutes); they type it in to prove the email address is theirs. "Send a new code" works once a minute, at most 5 times.
@@ -98,7 +98,7 @@ Settings (optional) in config.json, section `"signup"`:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` | `false` hides "Create an account" and turns sign-up off |
+| `enabled` | `true` | `false` turns sign-up off |
 | `requireApproval` | `true` | `false` creates the account straight after the email code is confirmed |
 | `verifyEmail` | `true` | Email the 6-digit code. If email sending is off, the code step is skipped and admin approval is always required |
 | `allowedEmailDomains` | `[]` (any) | e.g. `["ipec.org.in"]`: only college email addresses can sign up |
