@@ -38,11 +38,11 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 
 | Screen | Address | What it does |
 |---|---|---|
-| Login | `/login` | User ID, password (Show/Hide), Forgot password, Change password, Submit, and **New user? Create an account** |
+| Login | `/login` | User ID, password (Show/Hide), Forgot password, Submit, and **New user? Create an account** |
 | Sign up | `/signup` | A first-time user asks for an account (see "Sign-up for new users" below) |
 | Forgot password | `/forgot-password` | Emails a one-time link to the address on the account; it works for 30 minutes |
 | Reset password | `/reset-password?token=…` | Opened from that email; sets a new password |
-| Change password | `/change-password` | Signed in: current + new password. From the login page: User ID + current + new password |
+| Change password | `/change-password` | Only after signing in: the **Change Password** button on the home screen (current + new password). Not on the login page; opening it while signed out goes to sign-in first |
 
 - **New accounts** get a temporary password and must set their own at first sign-in. A temporary password works for **7 days** (`tempPasswordDays` in config.json); after that the admin resets it.
 - **Password rules:** at least 8 characters, at least one letter and one number, must not contain the User ID.

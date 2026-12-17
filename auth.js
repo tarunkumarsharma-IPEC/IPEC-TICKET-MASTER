@@ -117,7 +117,7 @@ async function logout(req) {
   if (token) await pool().query('DELETE FROM sessions WHERE token_hash = ?', [sha256(token)]);
 }
 
-// ---------- Change password (logged in, or from the login screen with User ID + current password) ----------
+// ---------- Change password (signed-in users only; server.js rejects requests without a session) ----------
 async function changePassword(sessionUser, b) {
   const u = sessionUser || await findUser(b.userId);
   const current = String(b.currentPassword || '');

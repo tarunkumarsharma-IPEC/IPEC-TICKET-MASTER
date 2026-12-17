@@ -238,7 +238,11 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && p === '/api/signup/verify') return json(res, 200, await signup.verify(await readBody(req), set, opts));
       if (req.method === 'POST' && p === '/api/signup/resend') return json(res, 200, await signup.resend(await readBody(req), set, opts));
     }
-    if (req.method === 'GET' && p === '/change-password') return page(LOGIN); // signed in, or with User ID + current password
+    // Change password is only for signed-in users (Change Password button on the home screen, or a forced change after a temporary password)
+    if (req.method === 'GET' && p === '/change-password') {
+      if (!(await auth.currentUser(req))) return redirect('/login?next=%2Fchange-password');
+      return page(LOGIN);
+    }
     if (req.method === 'POST' && p === '/api/login') {
       const b = await readBody(req);
       const uid = String(b.userId || '').trim(), pw = String(b.password || '');
@@ -266,7 +270,9 @@ const server = http.createServer(async (req, res) => {
       return r.error ? json(res, 400, { error: r.error }) : json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && p === '/api/change-password') {
-      const r = await auth.changePassword(await auth.currentUser(req), await readBody(req));
+      const signedIn = await auth.currentUser(req);
+      if (!signedIn) return json(res, 401, { error: 'Please sign in first, then use Change Password on the home screen.' });
+      const r = await auth.changePassword(signedIn, await readBody(req));
       if (r.error) return json(res, 400, { error: r.error });
       res.setHeader('Set-Cookie', auth.sessionCookie(r.token));
       return json(res, 200, { user: r.user });
