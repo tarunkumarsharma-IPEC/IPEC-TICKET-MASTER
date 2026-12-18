@@ -100,19 +100,29 @@ function parseHandles(v, departments) {
 }
 const handlesLabel = (cats, departments) => cats.map((c) => departments[c]?.label || c).join(', ');
 
+// Add / edit user fields: letters, numbers and special characters only.
+// User ID and Email: no spaces. Full name and Department: single spaces between words are allowed.
+const NO_SPACE = /^[\x21-\x7E]+$/;
+const WORDS = /^[\x21-\x7E]+( [\x21-\x7E]+)*$/;
+const LIMIT = { userId: 20, name: 20, email: 50, department: 20 };
+
 function clean(b, departments = {}) {
   const s = (v, n) => String(v ?? '').trim().slice(0, n);
+  const words = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, 210); // extra spaces become one
   const f = {
-    userId: s(b.userId, 60), name: s(b.name, 210), email: s(b.email, 210).toLowerCase(),
-    department: s(b.department, 210), role: s(b.role, 10).toLowerCase() || 'user',
+    userId: s(b.userId, 60), name: words(b.name), email: s(b.email, 210).toLowerCase(),
+    department: words(b.department), role: s(b.role, 10).toLowerCase() || 'user',
   };
   if (!f.userId) throw new UserError('User ID is required.');
-  if (f.userId.length > 20) throw new UserError('User ID can be at most 20 characters.');
-  if (!/^[A-Za-z0-9._-]+$/.test(f.userId)) throw new UserError('User ID may use only letters, numbers, dot, dash and underscore (no spaces).');
+  if (f.userId.length > LIMIT.userId) throw new UserError(`User ID can be at most ${LIMIT.userId} characters.`);
+  if (!NO_SPACE.test(f.userId)) throw new UserError('User ID must not contain spaces. Use only letters, numbers and special characters.');
   if (!f.name) throw new UserError('Name is required.');
-  if (f.name.length > 200) throw new UserError('Name can be at most 200 characters.');
-  if (f.email && (f.email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))) throw new UserError('Email address is not valid.');
-  if (f.department.length > 200) throw new UserError('Department can be at most 200 characters.');
+  if (f.name.length > LIMIT.name) throw new UserError(`Full name can be at most ${LIMIT.name} characters.`);
+  if (!WORDS.test(f.name)) throw new UserError('Full name may use only letters, numbers, special characters and single spaces between words.');
+  if (f.email && f.email.length > LIMIT.email) throw new UserError(`Email can be at most ${LIMIT.email} characters.`);
+  if (f.email && (!NO_SPACE.test(f.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email))) throw new UserError('Email address is not valid (no spaces allowed).');
+  if (f.department.length > LIMIT.department) throw new UserError(`Department can be at most ${LIMIT.department} characters.`);
+  if (f.department && !WORDS.test(f.department)) throw new UserError('Department may use only letters, numbers, special characters and single spaces between words.');
   if (!['user', 'staff', 'admin'].includes(f.role)) throw new UserError('Role must be user, staff or admin.');
   f.departments = f.role === 'staff' ? parseHandles(b.departments, departments) : [];
   if (f.role === 'staff' && !f.departments.length) throw new UserError('Choose at least one department that this staff member handles.');

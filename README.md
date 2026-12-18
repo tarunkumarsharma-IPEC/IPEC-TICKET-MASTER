@@ -57,6 +57,15 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 
 Admins see a **Manage Users** button in the blue account bar (address `/admin/users`); it shows an orange **"1 new"** badge when sign-up requests are waiting. Normal users cannot open it.
 
+**Add / edit user field rules** (checked on screen and by the server; also applied to CSV import): letters, numbers and special characters only.
+
+| Field | Max length | Spaces |
+|---|---|---|
+| User ID | 20 | not allowed |
+| Full name | 20 | single spaces between words |
+| Email | 50 | not allowed |
+| Department | 20 | single spaces between words |
+
 | Action | What happens |
 |---|---|
 | **+ Add user** | User ID, full name, email, department, role (user / staff / admin; staff also tick the departments they handle). The system creates a temporary password such as `Ipec-7kQ4-29xm`. If the user has an email address it is emailed to them; otherwise it is shown **once** on screen, with **Print password slips** |

@@ -180,11 +180,11 @@
     <div class="dh"><h2 id="u-title">Add user</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
     <div class="db">
       <div class="grid">
-        <div><label for="u-userId">User ID (Employee ID) <span class="req">*</span></label><input id="u-userId" name="userId" maxlength="20" autocomplete="off" required></div>
+        <div><label for="u-userId">User ID (Employee ID) <span class="req">*</span></label><input id="u-userId" name="userId" maxlength="20" autocomplete="off" spellcheck="false" data-rule="nospace" required></div>
         <div><label for="u-role">Role</label><select id="u-role" name="role"><option value="user">User</option><option value="staff">Staff (handles tickets)</option><option value="admin">Admin</option></select></div>
-        <div class="full"><label for="u-name">Full name <span class="req">*</span></label><input id="u-name" name="name" maxlength="200" required></div>
-        <div><label for="u-email">Email</label><input id="u-email" name="email" type="email" maxlength="200" placeholder="name@ipec.org.in"></div>
-        <div><label for="u-department">Department</label><input id="u-department" name="department" maxlength="200" placeholder="e.g. CSE"></div>
+        <div class="full"><label for="u-name">Full name <span class="req">*</span></label><input id="u-name" name="name" maxlength="20" data-rule="words" required></div>
+        <div><label for="u-email">Email</label><input id="u-email" name="email" type="email" maxlength="50" spellcheck="false" data-rule="nospace" placeholder="name@ipec.org.in"></div>
+        <div><label for="u-department">Department</label><input id="u-department" name="department" maxlength="20" data-rule="words" placeholder="e.g. CSE"></div>
         <fieldset class="full" id="u-handles-box" hidden style="border:0;padding:0;margin:6px 0 0">
           <legend style="font-weight:600;font-size:13px;padding:0">Handles these departments <span class="req">*</span></legend>
           <div class="handles" id="u-handles"></div>
@@ -366,6 +366,28 @@ function render() {
 ['#q', '#fstatus', '#frole'].forEach((s) => $(s).addEventListener('input', render));
 
 // ---------- Add / edit ----------
+// Field rules: User ID max 20 and Email max 50 with no spaces; Full name and Department max 20, single spaces between words.
+// Only letters, numbers and special characters; anything else is dropped as it is typed or pasted.
+document.querySelectorAll('#f-user input[data-rule]').forEach((i) => {
+  const nospace = i.dataset.rule === 'nospace';
+  i.addEventListener('keydown', (e) => {
+    if (e.key !== ' ') return;
+    const before = i.value.slice(0, i.selectionStart);
+    if (nospace || !before || before.endsWith(' ')) e.preventDefault(); // no space at the start or twice in a row
+  });
+  i.addEventListener('input', () => {
+    let v = i.value.replace(/[^\x20-\x7E]/g, '');
+    v = nospace ? v.replace(/ /g, '') : v.replace(/^ +/, '').replace(/ {2,}/g, ' ');
+    v = v.slice(0, i.maxLength);
+    if (v !== i.value) i.value = v;
+  });
+});
+const RULES_MSG = {
+  userId: [/^[\x21-\x7E]{1,20}$/, 'User ID: at most 20 characters, no spaces.'],
+  name: [/^(?=.{1,20}$)[\x21-\x7E]+( [\x21-\x7E]+)*$/, 'Full name: at most 20 characters; letters, numbers, special characters and single spaces between words.'],
+  email: [/^$|^(?=.{1,50}$)[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Email: at most 50 characters, no spaces, like name@ipec.org.in.'],
+  department: [/^$|^(?=.{1,20}$)[\x21-\x7E]+( [\x21-\x7E]+)*$/, 'Department: at most 20 characters; letters, numbers, special characters and single spaces between words.'],
+};
 let EDITING = null;
 function openUser(u) {
   EDITING = u || null;
@@ -392,6 +414,8 @@ $('#f-user').addEventListener('submit', async (e) => {
   const f = e.target, btn = $('#u-save');
   const body = Object.fromEntries(['userId', 'name', 'email', 'department', 'role'].map((k) => [k, f.elements[k].value.trim()]));
   if (!body.userId || !body.name) return showMsg($('#u-msg'), 'User ID and Full name are required.');
+  const broken = Object.entries(RULES_MSG).find(([k, [re]]) => !re.test(body[k]));
+  if (broken) { f.elements[broken[0]].focus(); return showMsg($('#u-msg'), broken[1][1]); }
   body.departments = body.role === 'staff' ? [...document.querySelectorAll('#u-handles input:checked')].map((c) => c.value) : [];
   if (body.role === 'staff' && !body.departments.length) return showMsg($('#u-msg'), 'Tick at least one department that this staff member handles.');
   btn.disabled = true;
