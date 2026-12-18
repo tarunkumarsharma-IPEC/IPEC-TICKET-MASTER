@@ -10,8 +10,10 @@ const path = require('path');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 // If appUrl still says localhost, use this PC's network address so links in emails work from other PCs
 if (/localhost|127\.0\.0\.1/.test(config.appUrl)) {
-  const lan = Object.values(require('os').networkInterfaces()).flat()
-    .find((n) => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.'));
+  const found = Object.values(require('os').networkInterfaces()).flat()
+    .filter((n) => n && n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.'));
+  // Prefer the college network address over this PC's Mobile Hotspot (192.168.137.x), which only nearby phones can reach
+  const lan = found.find((n) => !n.address.startsWith('192.168.137.')) || found[0];
   if (lan) config.appUrl = `http://${lan.address}:${config.port}`;
 }
 const DATA_DIR = path.join(__dirname, 'data');

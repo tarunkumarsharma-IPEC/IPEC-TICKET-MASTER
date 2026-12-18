@@ -60,7 +60,7 @@ function clean(b, set) {
   const s = (v, n) => String(v ?? '').trim().slice(0, n);
   const f = { userId: s(b.userId, 60), name: s(b.name, 210), email: s(b.email, 210).toLowerCase(), department: s(b.department, 210) };
   if (!f.userId) throw new UserError('User ID is required.');
-  if (f.userId.length > 50) throw new UserError('User ID can be at most 50 characters.');
+  if (f.userId.length > 20) throw new UserError('User ID can be at most 20 characters.');
   if (!/^[A-Za-z0-9._-]+$/.test(f.userId)) throw new UserError('User ID may use only letters, numbers, dot, dash and underscore (no spaces).');
   if (!f.name) throw new UserError('Full name is required.');
   if (f.name.length > 200) throw new UserError('Full name can be at most 200 characters.');

@@ -32,9 +32,15 @@ function verifyPassword(pw, stored) {
 // Used when the user ID does not exist, so a wrong ID takes as long as a wrong password
 const DUMMY_HASH = hashPassword(crypto.randomBytes(12).toString('hex'));
 
+// User IDs and passwords: at most 20 characters, no spaces; letters, numbers and special characters only
+const MAX_CRED = 20;
+const CRED_RE = /^[\x21-\x7E]+$/;
+const credOk = (v) => typeof v === 'string' && v.length > 0 && v.length <= MAX_CRED && CRED_RE.test(v);
+
 function passwordProblem(pw, userId) {
   if (typeof pw !== 'string' || pw.length < 8) return 'The new password must be at least 8 characters.';
-  if (pw.length > 128) return 'The new password is too long.';
+  if (pw.length > MAX_CRED) return `The new password can be at most ${MAX_CRED} characters.`;
+  if (!CRED_RE.test(pw)) return 'The new password must not contain spaces. Use only letters, numbers and special characters.';
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'The new password must contain at least one letter and one number.';
   if (userId && pw.toLowerCase().includes(String(userId).toLowerCase())) return 'The new password must not contain your User ID.';
   return null;
@@ -93,6 +99,9 @@ async function currentUser(req) {
 async function login(userId, password) {
   const fail = { error: 'Incorrect User ID or password.' };
   if (!userId || !password) return { error: 'Please enter your User ID and password.' };
+  if (!credOk(userId) || !credOk(password)) {
+    return { error: 'User ID and password can be at most 20 characters, with no spaces. Use only letters, numbers and special characters.' };
+  }
   const u = await findUser(userId);
   if (!u || !u.is_active) { verifyPassword(password, DUMMY_HASH); return fail; }
   if (u.locked_until && u.locked_until > now()) {
@@ -208,5 +217,5 @@ function escapeHtml(s) {
 module.exports = {
   COOKIE, sessionCookie, clearCookie, currentUser, publicUser, login, logout,
   changePassword, requestReset, resetPassword, addUser, setTempPassword, generateTempPassword,
-  hashPassword, verifyPassword, passwordProblem, escapeHtml,
+  hashPassword, verifyPassword, passwordProblem, escapeHtml, MAX_CRED, credOk,
 };

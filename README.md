@@ -45,7 +45,8 @@ Everyone signs in at **/login** with a **User ID** (Employee ID) and **password*
 | Change password | `/change-password` | Only after signing in: the **Change Password** button on the home screen (current + new password). Not on the login page; opening it while signed out goes to sign-in first |
 
 - **New accounts** get a temporary password and must set their own at first sign-in. A temporary password works for **7 days** (`tempPasswordDays` in config.json); after that the admin resets it.
-- **Password rules:** at least 8 characters, at least one letter and one number, must not contain the User ID.
+- **Password rules:** 8 to 20 characters, no spaces, at least one letter and one number, must not contain the User ID. Letters, numbers and special characters are allowed.
+- **User ID and password boxes** (login, sign-up, forgot / reset / change password): at most **20 characters**, **no spaces** (typed spaces are ignored, pasted spaces removed), letters, numbers and special characters only. The server checks the same rule. New User IDs (Manage Users, sign-up) are also limited to 20 characters.
 - **5 wrong passwords** in a row lock the account for 15 minutes (or use Forgot password).
 - A sign-in lasts **8 hours**; Logout ends it at once. Changing or resetting a password signs the account out everywhere else.
 - "Updated by" on a status change is always the signed-in person's name.
