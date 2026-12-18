@@ -110,6 +110,15 @@
   .intro .fi svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .welcome h2{font-size:24px;margin:0 0 4px}
   .welcome p{font-size:14px;color:var(--muted);margin:0 0 8px}
+  /* Forgot password: same look as the sign-in screen */
+  #v-forgot .submit{height:48px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px}
+  #v-forgot .back{margin-top:20px}
+  #v-forgot .welcome{display:block} #v-forgot .welcome h2{font-size:20px} #v-forgot .welcome p{font-size:13.5px}
+  .key-badge{display:none;width:48px;height:48px;border-radius:12px;background:#e8f0fb;align-items:center;justify-content:center;margin-bottom:14px}
+  .key-badge svg{width:24px;height:24px;stroke:var(--blue);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  @media (min-width:860px){ body.split #v-forgot .key-badge{display:flex} #v-forgot .welcome h2{font-size:24px} #v-forgot .welcome p{font-size:14px} }
+  .mailnote{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;padding:10px 12px;background:#f3f6fa;border-radius:8px;font-size:13px;color:var(--muted)}
+  .mailnote svg{flex:none;width:17px;height:17px;stroke:#5b6b80;fill:none;stroke-width:1.8;margin-top:1px}
 </style>
 </head>
 <body>
@@ -187,13 +196,13 @@
 
   <!-- Forgot password -->
   <form id="v-forgot" novalidate>
-    <h2>Forgot password</h2>
-    <p class="hint">Enter your User ID. A link to set a new password will be sent to the email address on your account.</p>
+    <div class="welcome"><span class="key-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M14 9l2 2"/></svg></span><h2>Forgot password?</h2><p>Enter your Employee ID and we'll email you a link to set a new password.</p></div>
     <label for="f-user">User ID</label>
-    <input id="f-user" name="userId" autocomplete="username" required maxlength="20" spellcheck="false" autocapitalize="off" data-cred>
-    <button class="submit" type="submit">Send reset link</button>
+    <div class="ifield"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17a3.5 3.5 0 0 1 7 0M15 10h3M15 14h3"/></svg><input id="f-user" name="userId" autocomplete="username" required maxlength="20" spellcheck="false" autocapitalize="off" data-cred></div>
+    <p class="mailnote"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>The link goes to the email address on your account and works for a limited time.</span></p>
+    <button class="submit" type="submit">Send reset link <span aria-hidden="true">&rarr;</span></button>
     <div class="msg" role="status"></div>
-    <div class="back"><a href="/login">Back to sign in</a></div>
+    <div class="back"><a href="/login">&larr; Back to sign in</a></div>
   </form>
 
   <!-- Reset password (from the emailed link) -->
@@ -247,7 +256,8 @@ const views = { '/login': 'v-login', '/forgot-password': 'v-forgot', '/reset-pas
 const viewId = views[location.pathname] || 'v-login';
 const form = document.getElementById(viewId);
 form.classList.add('on');
-if (viewId === 'v-login') document.body.classList.add('split'); // college panel + sign-in box layout
+if (viewId === 'v-login' || viewId === 'v-forgot') document.body.classList.add('split'); // college panel + sign-in box layout
+if (viewId === 'v-forgot') { $('#sub').textContent = 'Reset your password'; document.title = 'Forgot password - IPEC HelpDesk Ticketing System'; }
 if (viewId === 'v-change') {
   document.body.classList.add('wide');
   $('#sub').textContent = 'Keep your account safe with a password only you know';
