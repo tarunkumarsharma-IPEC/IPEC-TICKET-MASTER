@@ -124,8 +124,8 @@
   @media (max-width:700px){ .titlebar .acts{margin-left:0;width:100%} .titlebar .acts button{flex:1 1 auto} .toolbar input{flex:1 1 100%;max-width:none} .toolbar select{flex:1} }
   html:has(dialog[open]){overflow:hidden} /* the page behind an open window does not scroll */
   /* Add / edit user: college panel on the left, the form on the right */
-  #dlg-user{width:min(1080px,94vw);max-height:97vh;border-radius:16px;overflow:auto;scrollbar-width:none} /* no scroll bar; the buttons stay in view */
-  #dlg-user::-webkit-scrollbar{display:none}
+  #dlg-user,#dlg-import{width:min(1080px,94vw);max-height:97vh;border-radius:16px;overflow:auto;scrollbar-width:none} /* no scroll bar; the buttons stay in view */
+  #dlg-user::-webkit-scrollbar,#dlg-import::-webkit-scrollbar{display:none}
   .usplit{display:grid;grid-template-columns:1fr 1.75fr}
   .uintro{background:var(--blue);color:#fff;padding:34px 30px}
   .uintro .brand{display:flex;align-items:center;gap:14px;margin-bottom:28px}
@@ -138,10 +138,10 @@
   .uintro li span{color:#cfe0f5} .uintro li b{font-size:14px;font-weight:600}
   .uintro .fi{width:38px;height:38px;border-radius:9px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex:none}
   .uintro .fi svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  #f-user{position:relative;padding:32px 34px 28px;min-width:0}
-  #f-user .x{position:absolute;right:14px;top:14px;border:0;background:none;font-size:22px;line-height:1;padding:6px 10px;color:var(--muted)}
-  #f-user h2{font-size:24px;margin:0 0 4px;color:var(--ink)}
-  #f-user .sub{font-size:14px;color:var(--muted);margin:0 0 8px}
+  #f-user,.uform{position:relative;padding:32px 34px 28px;min-width:0}
+  #f-user .x,.uform .x{position:absolute;right:14px;top:14px;border:0;background:none;font-size:22px;line-height:1;padding:6px 10px;color:var(--muted)}
+  #f-user h2,.uform h2{font-size:24px;margin:0 0 4px;color:var(--ink)}
+  #f-user .sub,.uform .sub{font-size:14px;color:var(--muted);margin:0 0 8px}
   #f-user .grid{gap:4px 16px}
   #f-user .grid label{font-size:13px;color:var(--ink);margin:9px 0 5px}
   #f-user .grid input:not([type=checkbox]),#f-user .grid select{height:46px;border-radius:8px;border-color:#c5ced8;padding:0 12px;font-size:15px}
@@ -150,13 +150,26 @@
   #f-user .handles input{width:auto;flex:none}
   #f-user .handles label:has(input:checked){border-color:var(--blue);background:#e8f0fb;color:var(--blue)}
   #u-hint{background:#f3f6fa;border-radius:8px;padding:10px 12px;margin:14px 0 0;font-size:13px}
+  .uintro .fi{font-weight:700;font-size:16px}
+  .ilabel{display:block;font-size:13px;font-weight:700;color:var(--ink);margin:14px 0 6px}
+  .icols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+  .icols div{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#f8fafc}
+  .icols dt{font-weight:600;font-size:13.5px} .icols dd{margin:1px 0 0;font-size:12.5px;color:var(--muted);line-height:1.35}
+  .tpl{display:inline-flex;align-items:center;gap:7px;margin-top:11px;font-size:13.5px}
+  .tpl svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #i-file{width:100%;border:1.5px dashed #9fb3cb;border-radius:10px;background:#f3f6fa;padding:18px 14px;cursor:pointer;color:var(--muted)}
+  #i-file:hover{border-color:var(--blue)}
+  #i-file::file-selector-button{font:600 14px system-ui,sans-serif;color:var(--blue);background:#fff;border:1.5px solid var(--blue);border-radius:8px;padding:8px 16px;margin-right:14px;cursor:pointer}
+  #i-preview:not(:empty){background:#e8f0fb;color:var(--ink);border-radius:8px;padding:9px 12px;margin-top:10px;font-size:13px}
+  .ubar button.primary:disabled{cursor:not-allowed}
   .ubar{display:flex;gap:12px;margin-top:8px;padding:10px 0 28px;margin-bottom:-28px;position:sticky;bottom:-1px;background:#fff}
   #f-user:has(#u-msg.err) #u-hint{display:none} /* an error takes the place of the note */
   .ubar button{height:48px;border-radius:8px;font-weight:600;font-size:15px;border-color:#c5ced8;padding:0 24px}
   .ubar button.primary{flex:1;font-size:16px;border-color:var(--blue)} .ubar button.primary:after{content:" \2192"}
   @media (min-width:860px) and (max-height:760px){ /* laptop screens: tighter spacing so everything fits */
     .uintro{padding:22px 26px} .uintro .brand{margin-bottom:18px} .uintro .i-title{font-size:22px} .uintro .i-sub{margin-bottom:16px} .uintro li{margin-bottom:12px}
-    #f-user{padding:18px 30px 16px} #f-user h2{font-size:21px;margin:0} #f-user .sub{font-size:13px;margin:0}
+    #f-user,.uform{padding:18px 30px 16px} #f-user h2,.uform h2{font-size:21px;margin:0} #f-user .sub,.uform .sub{font-size:13px;margin:0}
+    .ilabel{margin:9px 0 4px} .icols div{padding:6px 11px} #i-file{padding:12px}
     #f-user .grid label{margin:6px 0 3px}
     #f-user .grid input:not([type=checkbox]),#f-user .grid select{height:38px;font-size:14.5px}
     #f-user .handles label{margin:0;padding:5px 10px}
@@ -165,7 +178,7 @@
   }
   @media (max-width:859px){
     .usplit{display:block} .uintro{padding:14px 18px} .uintro .brand{margin:0} .uintro .logo{width:64px;height:64px} .uintro .i-title,.uintro .i-sub,.uintro ul{display:none}
-    #f-user{padding:20px 18px} #f-user h2{font-size:20px} .ubar{border-top:1px solid var(--line);padding-bottom:16px;margin-bottom:-20px} .handles{grid-template-columns:1fr 1fr}
+    #f-user,.uform{padding:20px 18px} #f-user h2,.uform h2{font-size:20px} .icols{grid-template-columns:1fr 1fr} .ubar{border-top:1px solid var(--line);padding-bottom:16px;margin-bottom:-20px} .handles{grid-template-columns:1fr 1fr}
   }
 </style>
 </head>
@@ -274,19 +287,38 @@
 
 <!-- Import many users -->
 <dialog id="dlg-import" aria-labelledby="i-title">
-  <div class="dh"><h2 id="i-title">Import users from Excel / CSV</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
-  <div class="db">
-    <p class="hint" style="margin-top:0">The file needs a heading row with these columns: <b>UserID, Name, Email, Department, Role</b>, and optionally <b>Handles</b>.
-      UserID and Name are required; Role is <i>user</i>, <i>staff</i> or <i>admin</i> (blank = user).
-      For staff, <b>Handles</b> lists the departments whose tickets they handle, separated by semicolons, e.g. <i>Carpentry; Plumbing</i>.</p>
-    <p class="hint">From Excel: <b>File &rarr; Save As &rarr; CSV (Comma delimited)</b>, then choose that file here.
-      <a href="#" id="tpl">Download a sample file</a></p>
-    <label for="i-file">CSV file</label>
-    <input id="i-file" type="file" accept=".csv,text/csv">
-    <div id="i-preview" class="hint"></div>
+  <div class="usplit">
+  <aside class="uintro">
+    <div class="brand"><span class="logo" role="img" aria-label="IPEC logo"></span><span>INDERPRASTHA ENGINEERING<br>COLLEGE, GHAZIABAD</span></div>
+    <p class="i-title">Add many users at once</p>
+    <p class="i-sub">Up to 500 people from one file.</p>
+    <ul>
+      <li><span class="fi">1</span><div><b>Fill in the sample file</b><br><span>Open it in Excel, one person in each row</span></div></li>
+      <li><span class="fi">2</span><div><b>Save it as CSV</b><br><span>File &rarr; Save As &rarr; CSV (Comma delimited)</span></div></li>
+      <li><span class="fi">3</span><div><b>Choose the file here</b><br><span>Check the number of people found, then create the accounts</span></div></li>
+    </ul>
+  </aside>
+  <div class="uform">
+    <button type="button" class="x" data-close aria-label="Close">&times;</button>
+    <h2 id="i-title">Import users</h2>
+    <p class="sub">Save your Excel sheet as CSV, then choose it here</p>
+    <p class="ilabel">Columns in the file</p>
+    <dl class="icols">
+      <div><dt>UserID <span class="req">*</span></dt><dd>Employee ID</dd></div>
+      <div><dt>Name <span class="req">*</span></dt><dd>Full name</dd></div>
+      <div><dt>Email</dt><dd>Gets the password</dd></div>
+      <div><dt>Department</dt><dd>e.g. CSE</dd></div>
+      <div><dt>Role</dt><dd>user, staff or admin</dd></div>
+      <div><dt>Handles</dt><dd>Staff only, e.g. Carpentry; Plumbing</dd></div>
+    </dl>
+    <a href="#" id="tpl" class="tpl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download a sample file</a>
+    <label class="ilabel" for="i-file">CSV file <span class="req">*</span></label>
+    <input id="i-file" type="file" accept=".csv,text/csv" autofocus>
+    <div id="i-preview"></div>
     <div class="msg" id="i-msg" role="alert"></div>
+    <div class="ubar"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="i-go" disabled>Create accounts</button></div>
   </div>
-  <div class="df"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="i-go" disabled>Create accounts</button></div>
+  </div>
 </dialog>
 
 <!-- Results: temporary passwords shown once -->
@@ -621,7 +653,7 @@ $('#btn-import').addEventListener('click', () => {
 });
 $('#tpl').addEventListener('click', (e) => {
   e.preventDefault();
-  const csv = 'UserID,Name,Email,Department,Role,Handles\r\n21901,First Sample Name,first.sample@ipec.org.in,CSE,user,\r\n21902,Second Sample Name,,IT,user,\r\n21903,Maintenance Supervisor,maintenance.sample@ipec.org.in,Maintenance,staff,Carpentry; Plumbing\r\n';
+  const csv = 'UserID,Name,Email,Department,Role,Handles\r\n21901,First Sample Name,first.sample@ipec.org.in,CSE,user,\r\n21902,Second Sample Name,,IT,user,\r\n21903,Works Supervisor,maintenance.sample@ipec.org.in,Maintenance,staff,Carpentry; Plumbing\r\n';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'helpdesk-users-sample.csv';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
