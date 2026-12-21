@@ -130,6 +130,22 @@ function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
+// For slow work (a large import): sends a blank every 15 seconds so the browser does not give up waiting.
+// Blanks before JSON are ignored. After the first blank the status is already 200, so a failure is sent as { error }.
+async function jsonWhenDone(res, work, everyMs = 15000) {
+  const beat = setInterval(() => {
+    if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.write(' ');
+  }, everyMs);
+  try {
+    const body = await work;
+    if (res.headersSent) res.end(JSON.stringify(body)); else json(res, 200, body);
+  } catch (err) {
+    if (!res.headersSent) throw err; // the usual error handling answers
+    console.error('Long request failed:', err.message);
+    res.end(JSON.stringify({ error: 'The import stopped part way because of a problem on the server. Check the list to see who was added.' }));
+  } finally { clearInterval(beat); }
+}
 function readBody(req, max = 50000) {
   return new Promise((resolve, reject) => {
     let data = '';
@@ -365,8 +381,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && p === '/api/admin/audit') return json(res, 200, await usersAdmin.listAudit());
       if (req.method === 'POST' && p === '/api/admin/users') return json(res, 201, await usersAdmin.createUser(user, await readBody(req), opts));
       if (req.method === 'POST' && p === '/api/admin/users/import') {
-        const b = await readBody(req, 400000); // up to 500 rows
-        return json(res, 200, { results: await usersAdmin.importUsers(user, b.rows, opts) });
+        const b = await readBody(req, 800000); // up to 1000 rows
+        return await jsonWhenDone(res, usersAdmin.importUsers(user, b.rows, opts).then((results) => ({ results })));
       }
       const um = p.match(/^\/api\/admin\/users\/(\d+)(?:\/(reset-password|disable|enable|unlock))?$/);
       if (um) {

@@ -14,7 +14,7 @@ const auth = require('./auth');
 
 const pool = () => db.pool();
 const esc = auth.escapeHtml;
-const MAX_IMPORT = 500;
+const MAX_IMPORT = 1000;
 
 class UserError extends Error {
   constructor(message, code = 400) { super(message); this.code = code; }

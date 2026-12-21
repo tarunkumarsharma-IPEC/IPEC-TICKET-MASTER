@@ -291,7 +291,7 @@
   <aside class="uintro">
     <div class="brand"><span class="logo" role="img" aria-label="IPEC logo"></span><span>INDERPRASTHA ENGINEERING<br>COLLEGE, GHAZIABAD</span></div>
     <p class="i-title">Add many users at once</p>
-    <p class="i-sub">Up to 500 people from one file.</p>
+    <p class="i-sub">Up to 1000 people from one file.</p>
     <ul>
       <li><span class="fi">1</span><div><b>Fill in the sample file</b><br><span>Open it in Excel, one person in each row</span></div></li>
       <li><span class="fi">2</span><div><b>Save it as CSV</b><br><span>File &rarr; Save As &rarr; CSV (Comma delimited)</span></div></li>
@@ -662,7 +662,7 @@ $('#i-file').addEventListener('change', async () => {
   clearMsg($('#i-msg')); $('#i-preview').textContent = ''; $('#i-go').disabled = true; IMPORT_ROWS = [];
   const file = $('#i-file').files[0]; if (!file) return;
   if (/\.xlsx?$/i.test(file.name)) return showMsg($('#i-msg'), 'This is an Excel workbook. In Excel use File → Save As → CSV (Comma delimited), then choose the .csv file.');
-  if (file.size > 300000) return showMsg($('#i-msg'), 'The file is too large. Import at most 500 users at a time.');
+  if (file.size > 600000) return showMsg($('#i-msg'), 'The file is too large. Import at most 1000 users at a time.');
   const rows = parseCsv(await file.text()).filter((r) => r.some((c) => c.trim()));
   if (rows.length < 2) return showMsg($('#i-msg'), 'The file needs a heading row and at least one user row.');
   const map = rows[0].map((h) => COLS[h.toLowerCase().replace(/[^a-z]/g, '')]);
@@ -670,7 +670,7 @@ $('#i-file').addEventListener('change', async () => {
   IMPORT_ROWS = rows.slice(1).map((r, i) => {
     const o = { line: i + 2 }; map.forEach((k, j) => { if (k && !o[k]) o[k] = (r[j] || '').trim(); }); return o;
   });
-  if (IMPORT_ROWS.length > 500) { IMPORT_ROWS = []; return showMsg($('#i-msg'), `The file has ${rows.length - 1} users. Import at most 500 at a time.`); }
+  if (IMPORT_ROWS.length > 1000) { IMPORT_ROWS = []; return showMsg($('#i-msg'), `The file has ${rows.length - 1} users. Import at most 1000 at a time.`); }
   const dup = IMPORT_ROWS.map((r) => r.userId).filter((v, i, a) => v && a.indexOf(v) !== i);
   $('#i-preview').innerHTML = `<b>${IMPORT_ROWS.length}</b> user row${IMPORT_ROWS.length === 1 ? '' : 's'} found, for example: ${
     IMPORT_ROWS.slice(0, 3).map((r) => `${esc(r.userId)} ${esc(r.name)}`).join('; ')}.` +
@@ -679,8 +679,10 @@ $('#i-file').addEventListener('change', async () => {
 });
 $('#i-go').addEventListener('click', async () => {
   const btn = $('#i-go'); btn.disabled = true; btn.textContent = 'Creating accounts…';
+  if (IMPORT_ROWS.length > 50) showMsg($('#i-msg'), 'Please keep this page open until the results appear. A large file can take a long time, because each person is emailed separately.', 'ok');
   try {
     const r = await api('/api/admin/users/import', 'POST', { rows: IMPORT_ROWS });
+    if (r.error) { await load(); throw new Error(r.error); }
     $('#dlg-import').close(); await load();
     showResults('Import finished', r.results);
   } catch (err) { showMsg($('#i-msg'), err.message); btn.disabled = false; }

@@ -69,7 +69,7 @@ Admins see a **Manage Users** button in the blue account bar (address `/admin/us
 | Action | What happens |
 |---|---|
 | **+ Add user** | User ID, full name, email, department, role (user / staff / admin; staff also tick the departments they handle). The system creates a temporary password such as `Ipec-7kQ4-29xm`. If the user has an email address it is emailed to them; otherwise it is shown **once** on screen, with **Print password slips** |
-| **Import from Excel / CSV** | In Excel, *File → Save As → CSV*. Columns: `UserID, Name, Email, Department, Role`, and for staff `Handles` (e.g. `Carpentry; Plumbing`) (a sample file can be downloaded on the screen). Up to 500 users at a time; each row is reported as added or not added, with the reason |
+| **Import from Excel / CSV** | In Excel, *File → Save As → CSV*. Columns: `UserID, Name, Email, Department, Role`, and for staff `Handles` (e.g. `Carpentry; Plumbing`) (a sample file can be downloaded on the screen). Up to 1000 users at a time; each row is reported as added or not added, with the reason |
 | **Edit** | Change User ID, name, email, department or role. A new User ID or role signs the person out; they sign in again with the new User ID and the same password, and are emailed about a new User ID or email address. Tickets stay with the account |
 | **Reset password** | New temporary password (emailed, or shown once); the old password stops working and the person is signed out |
 | **Disable / Enable** | Disabled accounts cannot sign in and are signed out at once; tickets and history are kept |
