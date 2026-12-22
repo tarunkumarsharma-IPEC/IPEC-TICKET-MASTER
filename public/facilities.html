@@ -173,6 +173,37 @@
     #f-book{padding:20px 18px} #f-book h2{font-size:20px} #f-book .grid>*{grid-column:span 3} #f-book .grid>.wide{grid-column:1/-1}
     .ubar{border-top:1px solid var(--line);padding-bottom:16px;margin-bottom:-20px}
   }
+  /* Manage facilities: the window itself never scrolls; with many halls only the list scrolls */
+  #dlg-fac{width:min(1080px,94vw);max-height:97vh;border-radius:16px;overflow:hidden}
+  #dlg-fac[open]{display:flex;flex-direction:column}
+  #dlg-fac .dh2{flex:none;background:#fff;padding:16px 24px}
+  #dlg-fac .dh2 h2{font-size:21px;color:var(--ink)}
+  #dlg-fac .db{flex:1 1 auto;min-height:0;max-height:none;display:flex;flex-direction:column;padding:4px 24px 14px;overflow:auto;scrollbar-width:none} /* only for very small phones */
+  #dlg-fac .db::-webkit-scrollbar{display:none}
+  .fc-list{flex:1 1 auto;min-height:120px;overflow:auto;border:1px solid var(--line);border-radius:10px;scrollbar-width:thin;scrollbar-color:#b8c4d1 transparent}
+  .fc-list::-webkit-scrollbar{width:8px} .fc-list::-webkit-scrollbar-thumb{background:#b8c4d1;border-radius:8px}
+  .fc-list thead th{position:sticky;top:0;z-index:1} /* column names stay at the top */
+  .fc-list tr:last-child td{border-bottom:0}
+  #f-fac{flex:none}
+  #dlg-fac .df{flex:none;background:#fff;padding:10px 24px}
+  #dlg-fac .df button{height:42px;padding:0 26px;border-radius:8px}
+  #dlg-fac th{background:#f3f6fa} #dlg-fac th,#dlg-fac td{padding:9px 12px}
+  #dlg-fac td.actions button{border-radius:7px;border-color:#c5ced8}
+  #f-fac .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}
+  #f-fac .grid>.full{grid-column:span 2}
+  #f-fac .grid label{color:var(--ink);font-weight:700}
+  #f-fac .grid input{height:40px;border-radius:8px;border-color:#c5ced8}
+  #f-fac .checks label{font-weight:500}
+  #fe-save{height:40px;padding:0 22px;border-radius:8px}
+  @media (min-width:860px) and (max-height:760px){ /* laptop screens */
+    #dlg-fac .dh2{padding:10px 24px} #dlg-fac th,#dlg-fac td{padding:6px 12px}
+    #f-fac .grid label{margin:5px 0 3px} #f-fac .grid input{height:34px} #fe-save{height:36px} #dlg-fac .df button{height:38px}
+  }
+  @media (max-width:859px){
+    #dlg-fac .dh2,#dlg-fac .db,#dlg-fac .df{padding-left:16px;padding-right:16px}
+    #f-fac .grid{grid-template-columns:1fr 1fr} #f-fac .grid>.full{grid-column:1/-1}
+    #dlg-fac th:nth-child(2),#dlg-fac td:nth-child(2),#dlg-fac th:nth-child(4),#dlg-fac td:nth-child(4),#dlg-fac th:nth-child(5),#dlg-fac td:nth-child(5){display:none} /* fewer columns, no sideways scrolling */
+  }
 </style>
 </head>
 <body>
@@ -311,11 +342,11 @@
 <dialog id="dlg-fac" class="wide" aria-labelledby="fc-title">
   <div class="dh2"><h2 id="fc-title">Manage facilities</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
   <div class="db">
-    <table>
+    <div class="fc-list"><table>
       <thead><tr><th>Facility</th><th>Block / room</th><th>Seats</th><th>Equipment</th><th>Approval</th><th>Status</th><th></th></tr></thead>
       <tbody id="fc-rows"></tbody>
-    </table>
-    <form id="f-fac" novalidate style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px">
+    </table></div>
+    <form id="f-fac" novalidate style="margin-top:6px">
       <h2 id="fe-title" style="margin:8px 0 0;color:var(--blue)">Add a facility</h2>
       <div class="grid">
         <div><label for="fe-name">Name <span class="req">*</span></label><input id="fe-name" name="name" maxlength="100" placeholder="Seminar Hall 2"></div>
@@ -627,7 +658,7 @@ function editFac(f) {
   if (f) { $('#fe-name').value = f.name; $('#fe-block').value = f.block; $('#fe-room').value = f.room; $('#fe-cap').value = f.capacity || '';
     $('#fe-eq').value = f.equipment; $('#fe-notes').value = f.notes; $('#fe-appr').checked = f.needsApproval; $('#fe-active').checked = f.active; }
 }
-$('#btn-facilities').addEventListener('click', () => { renderFacs(); editFac(null); $('#dlg-fac').showModal(); });
+$('#btn-facilities').addEventListener('click', () => { renderFacs(); editFac(null); $('#dlg-fac').showModal(); $('#fe-name').focus(); });
 $('#fc-rows').addEventListener('click', (e) => { const b = e.target.closest('button[data-fac]'); if (b) { editFac(FACS.find((x) => x.id === Number(b.dataset.fac))); $('#fe-name').focus(); } });
 $('#fe-new').addEventListener('click', () => editFac(null));
 $('#f-fac').addEventListener('submit', async (e) => {
