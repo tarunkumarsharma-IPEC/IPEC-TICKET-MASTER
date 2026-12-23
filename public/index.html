@@ -171,7 +171,7 @@
 <main>
   <section class="panel" aria-labelledby="newh">
     <h2 id="newh">Raise a ticket</h2>
-    <form id="f" novalidate>
+    <form id="f" novalidate autocomplete="off">
       <label>Problem type <span class="req">*</span></label>
       <div class="cats" id="cats" role="radiogroup" aria-label="Problem type"></div>
 
@@ -276,12 +276,12 @@ async function init() {
   $('#chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; FILTER = b.dataset.s; document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); render(); });
   $('#fcat').addEventListener('change', e => { CATEGORY = e.target.value; render(); });
   $('#q').addEventListener('input', render);
-  // remember the employee's own details on this computer for next time
-  try { const me = JSON.parse(localStorage.getItem('helpdesk-me') || '{}'); for (const k of ['name','empId','empDept','phone','email']) if (me[k]) $('#' + k).value = me[k]; } catch {}
-  // Fill empty boxes from the signed-in account
-  const acct = { name: ME.name, empId: ME.userId, empDept: ME.department, email: ME.email };
-  for (const [k, v] of Object.entries(acct)) if (v && !$('#' + k).value) $('#' + k).value = v;
+  // Raise a ticket always starts empty after signing in: nothing is remembered from an earlier sign-in
+  try { localStorage.removeItem('helpdesk-me'); } catch {} // details saved on this computer by older versions
+  $('#f').reset();
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); // Back button after logout: never show the old page
   $('#logout').addEventListener('click', async () => {
+    $('#f').reset();
     await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
     location.href = '/login';
   });
@@ -392,7 +392,6 @@ $('#f').addEventListener('submit', async e => {
   $('#submit').disabled = true;
   try {
     const t = await api('/api/tickets', { method: 'POST', body: JSON.stringify(data) });
-    try { localStorage.setItem('helpdesk-me', JSON.stringify({ name: data.name, empId: data.empId, empDept: data.empDept, phone: data.phone, email: data.email })); } catch {}
     msg.className = 'msg ok';
     msg.textContent = `Ticket ${t.id} raised. The ${label(t.category)} department and management have been notified by email.`;
     $('#block').value = ''; $('#roomNo').value = ''; $('#description').value = ''; $('#priority').value = 'Medium';

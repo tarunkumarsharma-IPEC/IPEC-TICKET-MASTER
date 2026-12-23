@@ -145,7 +145,7 @@
     <label for="l-pass">Password</label>
     <div class="field ifield"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="l-pass" name="password" type="password" autocomplete="current-password" required maxlength="20" spellcheck="false" autocapitalize="off" data-cred><button type="button" class="show eye" aria-label="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
     <div class="links"><a href="/forgot-password">Forgot password?</a></div>
-    <button class="submit" type="submit">Sign in <span aria-hidden="true">&rarr;</span></button>
+    <button class="submit" type="submit">Sign in</button>
     <div class="msg" role="status"></div>
     <p class="phone-hint" id="phone-hint" hidden></p>
   </form>
@@ -226,7 +226,7 @@
     <label for="c-confirm">Confirm new password</label>
     <div class="field ifield"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="c-confirm" name="confirmPassword" type="password" autocomplete="new-password" required maxlength="20" spellcheck="false" autocapitalize="off" data-cred><button type="button" class="show eye" aria-label="Show password"><svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.4 2 12 2 12s4 7 10 7a9.7 9.7 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
     <ul class="rules"><li>8 to 20 characters, no spaces</li><li>At least one letter and one number</li><li>Must not contain your User ID</li></ul>
-    <button class="submit" type="submit">Change password <span aria-hidden="true">&rarr;</span></button>
+    <button class="submit" type="submit">Change password</button>
     <div class="msg" role="status"></div>
     <div class="back"><a href="/login" id="c-back">&larr; Back to sign in</a></div>
   </form>
@@ -283,6 +283,16 @@ document.querySelectorAll('input[data-cred]').forEach(i => {
     if (v !== i.value) i.value = v;
   });
 });
+
+// Sign in: always open with empty User ID and password boxes, even when the browser has saved ones.
+// Saved accounts are still offered when the person clicks in the box.
+if (viewId === 'v-login') {
+  let touched = false;
+  ['#l-user', '#l-pass'].forEach(s => ['keydown', 'pointerdown', 'paste'].forEach(ev => $(s).addEventListener(ev, () => { touched = true; })));
+  const clearSaved = () => { if (!touched) { $('#l-user').value = ''; $('#l-pass').value = ''; } };
+  clearSaved(); [150, 500, 1200, 2500].forEach(t => setTimeout(clearSaved, t)); // the browser fills in a moment after the page opens
+  addEventListener('pageshow', e => { if (e.persisted) { touched = false; clearSaved(); } }); // coming back with the Back button
+}
 
 // Show / hide password
 document.querySelectorAll('.show').forEach(b => b.addEventListener('click', () => {

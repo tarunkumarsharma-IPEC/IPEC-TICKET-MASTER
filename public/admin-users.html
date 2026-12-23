@@ -165,7 +165,7 @@
   .ubar{display:flex;gap:12px;margin-top:8px;padding:10px 0 28px;margin-bottom:-28px;position:sticky;bottom:-1px;background:#fff}
   #f-user:has(#u-msg.err) #u-hint{display:none} /* an error takes the place of the note */
   .ubar button{height:48px;border-radius:8px;font-weight:600;font-size:15px;border-color:#c5ced8;padding:0 24px}
-  .ubar button.primary{flex:1;font-size:16px;border-color:var(--blue)} .ubar button.primary:after{content:" \2192"}
+  .ubar button.primary{flex:1;font-size:16px;border-color:var(--blue)}
   @media (min-width:860px) and (max-height:760px){ /* laptop screens: tighter spacing so everything fits */
     .uintro{padding:22px 26px} .uintro .brand{margin-bottom:18px} .uintro .i-title{font-size:22px} .uintro .i-sub{margin-bottom:16px} .uintro li{margin-bottom:12px}
     #f-user,.uform{padding:18px 30px 16px} #f-user h2,.uform h2{font-size:21px;margin:0} #f-user .sub,.uform .sub{font-size:13px;margin:0}
@@ -280,7 +280,7 @@
       </div>
       <p class="hint" id="u-hint"></p>
       <div class="msg" id="u-msg" role="alert"></div>
-    <div class="ubar"><button type="button" data-close>Cancel</button><button type="submit" class="primary" id="u-save">Create user</button></div>
+    <div class="ubar"><button type="submit" class="primary" id="u-save">Create user</button><button type="button" data-close>Cancel</button></div>
   </form>
   </div>
 </dialog>
@@ -316,7 +316,7 @@
     <input id="i-file" type="file" accept=".csv,text/csv" autofocus>
     <div id="i-preview"></div>
     <div class="msg" id="i-msg" role="alert"></div>
-    <div class="ubar"><button type="button" data-close>Cancel</button><button type="button" class="primary" id="i-go" disabled>Create accounts</button></div>
+    <div class="ubar"><button type="button" class="primary" id="i-go" disabled>Create accounts</button><button type="button" data-close>Cancel</button></div>
   </div>
   </div>
 </dialog>
