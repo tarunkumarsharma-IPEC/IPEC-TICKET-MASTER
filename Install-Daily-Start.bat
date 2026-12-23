@@ -9,10 +9,11 @@ echo ==============================================================
 echo.
 echo This adds a Windows scheduled task called "Helpdesk Daily Start".
 echo Every day at 9:00 AM (while this PC is switched on) it runs
-echo Start-Helpdesk.bat, so the Helpdesk is ready for the day.
+echo Start-Helpdesk.vbs: the Helpdesk starts quietly in the background ^(no black
+echo window^) and opens with a short "ready" message.
 echo.
 
-schtasks /Create /TN "Helpdesk Daily Start" /TR "\"%~dp0Start-Helpdesk.bat\" quiet" /SC DAILY /ST 09:00 /F
+schtasks /Create /TN "Helpdesk Daily Start" /TR "wscript.exe \"%~dp0Start-Helpdesk.vbs\"" /SC DAILY /ST 09:00 /F
 if errorlevel 1 (
   echo.
   echo Could not create the task. Try running this file as Administrator

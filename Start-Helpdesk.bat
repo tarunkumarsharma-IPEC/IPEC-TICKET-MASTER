@@ -6,9 +6,6 @@ if not exist "%~dp0Helpdesk-Server.vbs" (
   pause
   exit /b 1
 )
-call "%~dp0Stop-Helpdesk.bat" quiet
-wscript "%~dp0Helpdesk-Server.vbs"
-timeout /t 3 /nobreak >nul
-start "" http://localhost:3000
-echo Helpdesk started. It runs in the background - you can close this window.
-timeout /t 5 >nul
+rem Restart the HelpDesk quietly in the background; it opens in the browser with a short "ready" message
+start "" wscript "%~dp0Start-Helpdesk.vbs"
+exit /b 0
